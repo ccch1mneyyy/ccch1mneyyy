@@ -1,12 +1,15 @@
-// Renders assets/*.svg (light and dark) and README.md from data/config.json + data/stats.json.
+// Renders assets/*.svg (light and dark) and README.md from data/config.json, data/stats.json and data/mascots/.
 // Usage: node scripts/render.mjs
 import { readFile, writeFile, mkdir, rm } from 'node:fs/promises';
-import { SANS, THEMES, STAR, esc, r1, compact, thousands, measure, fit } from './lib.mjs';
+import { SANS, THEMES, STAR, esc, r1, compact, thousands, measure, fit, sprite } from './lib.mjs';
 
 const root = new URL('..', import.meta.url);
 const readJson = async (p) => JSON.parse(await readFile(new URL(p, root), 'utf8'));
 const cfg = await readJson('data/config.json');
 const stats = await readJson('data/stats.json');
+const whale = await readJson('data/mascots/whale.json');
+const girl = await readFile(new URL('data/mascots/girl.png', root));
+const girlSize = [girl.readUInt32BE(16), girl.readUInt32BE(20)]; // width and height from the PNG header
 
 const W = 900;
 const slug = (full) => full.split('/')[1].toLowerCase().replace(/[^a-z0-9_.-]/g, '-');
@@ -26,7 +29,8 @@ function text(x, y, str, { size, fill, weight, anchor, spacing } = {}) {
 }
 const rule = (y, t) => `<rect x="0" y="${y}" width="${W}" height="1" fill="${t.line}"/>`;
 
-// Name, taglines and four headline numbers.
+// Name and taglines on the left, the two mascots resting on the hairline on the right,
+// four headline numbers underneath.
 function hero(t) {
   const figures = [
     [compact(stats.ownStars), 'Stars'],
@@ -35,17 +39,34 @@ function hero(t) {
     [thousands(stats.contributions.total), 'Contributions, past year'],
   ];
   const col = W / figures.length;
+  const shelf = 178;
+
+  // Maid portrait: cropped to its visible area and stood on the hairline, flush right.
+  const [cx, cy, cw, ch] = cfg.mascots.girl.crop;
+  const girlH = 172, girlW = (girlH * cw) / ch, girlX = W - girlW - 4;
+  const portrait =
+    `<svg x="${r1(girlX)}" y="${shelf - girlH}" width="${r1(girlW)}" height="${girlH}" viewBox="${cx} ${cy} ${cw} ${ch}">` +
+    `<image width="${girlSize[0]}" height="${girlSize[1]}" href="data:image/png;base64,${girl.toString('base64')}"/></svg>`;
+
+  // Pixel whale: blinks, and now and then spouts, just left of her.
+  const px = 3;
+  const frames = cfg.mascots.whale.play.flatMap((key) => whale.animations[key]);
+  const pet = sprite(whale.palette, frames, { x: girlX - 18 - 38 * px, y: shelf - 29 * px, s: px, id: 'w' });
+
   const body = [
-    text(-2, 54, `${esc(cfg.name)}<tspan fill="${t.accent}">.</tspan>`, { size: 56, fill: t.text, weight: 700, spacing: -1.4 }),
-    text(0, 98, esc(cfg.taglineZh), { size: 20, fill: t.sub }),
-    text(0, 127, esc(cfg.taglineEn), { size: 16, fill: t.muted }),
-    rule(164, t),
+    `<style>${pet.css}</style>`,
+    text(-2, 66, `${esc(cfg.name)}<tspan fill="${t.accent}">.</tspan>`, { size: 56, fill: t.text, weight: 700, spacing: -1.4 }),
+    text(0, 110, esc(cfg.taglineZh), { size: 20, fill: t.sub }),
+    text(0, 139, esc(cfg.taglineEn), { size: 16, fill: t.muted }),
+    portrait,
+    pet.svg,
+    rule(shelf, t),
     ...figures.flatMap(([value, label], i) => [
-      text(i * col, 213, value, { size: 30, fill: t.text, weight: 600, spacing: -0.4 }),
-      text(i * col, 238, label, { size: 13, fill: t.muted }),
+      text(i * col, shelf + 49, value, { size: 30, fill: t.text, weight: 600, spacing: -0.4 }),
+      text(i * col, shelf + 74, label, { size: 13, fill: t.muted }),
     ]),
   ];
-  return svg(250, `${cfg.name} — ${cfg.taglineZh}`, body.join(''));
+  return svg(shelf + 86, `${cfg.name} — ${cfg.taglineZh}`, body.join(''));
 }
 
 // Small tracked heading that opens a section, with a hairline for the first row to sit on.

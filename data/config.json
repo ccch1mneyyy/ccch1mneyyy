@@ -4,6 +4,11 @@
   "taglineZh": "试图用 AI 做点东西 ~",
   "taglineEn": "Building tools for AI agents · mobile · terminal · plugins",
   "lang": "en",
+  "mascots": {
+    "repo": "ccch1mneyyy/dsh-TUI",
+    "whale": { "frames": "assets/deepy/frames.json", "play": ["idle", "idle", "idle-spout"] },
+    "girl": { "image": "assets/whale-girl/whale-girl.png", "crop": [55, 31, 394, 387] }
+  },
   "featured": [
     {
       "repo": "ccch1mneyyy/dsh-Go",

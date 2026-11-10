@@ -1,4 +1,4 @@
-// Shared helpers for the profile SVG renderer: themes, fonts, number and text formatting.
+// Shared helpers for the profile SVG renderer: themes, fonts, number and text formatting, pixel sprites.
 
 export const SANS = `-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',sans-serif`;
 
@@ -38,4 +38,53 @@ export function fit(text, size, maxW) {
   let cut = [...text];
   while (cut.length && measure(`${cut.join('')}…`, size) > maxW) cut.pop();
   return `${cut.join('').replace(/[\s,.;:·—-]+$/, '')}…`;
+}
+
+/**
+ * Animated pixel sprite. `frames` is the sequence to loop: [{ dur: ms, rows: ['..KB..', …] }],
+ * one palette character per pixel and '.' for empty. Pixels that never change are drawn once;
+ * each distinct frame adds only what differs and is switched on by a stepped CSS animation.
+ * Returns { css, svg, w, h }, with w and h in output units.
+ */
+export function sprite(palette, frames, { x = 0, y = 0, s = 1, id = 'sp' } = {}) {
+  const distinct = [...new Map(frames.map((f) => [f.rows.join('\n'), f.rows])).values()];
+  const indexOf = new Map(distinct.map((rows, i) => [rows.join('\n'), i]));
+  const h = distinct[0].length, w = distinct[0][0].length;
+  const fixed = (i, j) => distinct.every((rows) => rows[j][i] === distinct[0][j][i]);
+
+  const draw = (rows, keep) => {
+    const byColor = new Map();
+    rows.forEach((row, j) => {
+      for (let i = 0; i < w;) {
+        const ch = row[i];
+        if (ch === '.' || !keep(i, j)) { i++; continue; }
+        let n = 1;
+        while (i + n < w && row[i + n] === ch && keep(i + n, j)) n++;
+        byColor.set(ch, `${byColor.get(ch) || ''}M${i} ${j}h${n}v1h-${n}z`);
+        i += n;
+      }
+    });
+    return [...byColor].map(([ch, d]) => `<path fill="${palette[ch]}" d="${d}"/>`).join('');
+  };
+
+  const total = frames.reduce((sum, f) => sum + f.dur, 0);
+  const pct = (ms) => `${Math.round((ms / total) * 1e5) / 1e3}%`;
+  let css = `.${id}{opacity:0;animation:${total}ms step-end infinite}.${id}0{opacity:1}`;
+  let groups = '';
+  distinct.forEach((rows, k) => {
+    // Keyframes only where this frame turns on or off; step-end holds each value until the next stop.
+    const stops = [];
+    let at = 0;
+    for (const f of frames) {
+      const on = indexOf.get(f.rows.join('\n')) === k ? 1 : 0;
+      if (!stops.length || stops.at(-1)[1] !== on) stops.push([at, on]);
+      at += f.dur;
+    }
+    css += `@keyframes ${id}${k}{${stops.map(([ms, on]) => `${pct(ms)}{opacity:${on}}`).join('')}100%{opacity:${stops[0][1]}}}`;
+    css += `.${id}${k}{animation-name:${id}${k}}`;
+    groups += `<g class="${id} ${id}${k}">${draw(rows, (i, j) => !fixed(i, j))}</g>`;
+  });
+  css += `@media (prefers-reduced-motion:reduce){.${id}{animation:none}}`;
+  const svg = `<g transform="translate(${r1(x)} ${r1(y)}) scale(${s})" shape-rendering="crispEdges">${draw(distinct[0], fixed)}${groups}</g>`;
+  return { css, svg, w: w * s, h: h * s };
 }
