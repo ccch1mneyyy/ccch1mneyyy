@@ -1,7 +1,7 @@
 {
   "name": "ccch1mneyyy",
   "private": true,
-  "description": "GitHub profile README for @ccch1mneyyy — SVG cards rendered from data/config.json",
+  "description": "GitHub profile README for @ccch1mneyyy — README and SVGs rendered from data/config.json",
   "type": "module",
   "engines": { "node": ">=20" },
   "scripts": {

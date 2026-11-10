@@ -3,41 +3,34 @@
   "name": "Chimney",
   "taglineZh": "试图用 AI 做点东西 ~",
   "taglineEn": "Building tools for AI agents · mobile · terminal · plugins",
-  "typing": [
-    "dsh-Go  -> DeepSeek Harness in your pocket",
-    "dsh-TUI -> a pixel whale in your terminal",
-    "working-activity -> a livelier status line",
-    "{prs}+ PRs merged across the DSH ecosystem"
-  ],
+  "lang": "en",
   "featured": [
     {
       "repo": "ccch1mneyyy/dsh-Go",
-      "icon": "phone",
       "en": "DeepSeek Harness in your pocket: runs natively on your phone and remote-controls your computer.",
-      "zh": "DSH 装进口袋：手机本机运行，也能遥控你的电脑",
-      "tags": ["Flutter", "Android", "AI Agent"]
+      "zh": "DSH 装进口袋：手机本机运行，也能遥控你的电脑"
     },
     {
       "repo": "ccch1mneyyy/dsh-TUI",
-      "icon": "terminal",
-      "en": "The officially recommended TUI for DSH: fast, lightweight, a cute pixel whale and smooth mouse support.",
-      "zh": "DSH 官方首推 TUI：高性能低占用，npm 一键安装",
-      "tags": ["React", "Ink", "npm"]
+      "en": "The officially recommended TUI for DSH: fast, lightweight, with smooth mouse support.",
+      "zh": "DSH 官方首推 TUI：高性能低占用，npm 一键安装"
     },
     {
       "repo": "ccch1mneyyy/working-activity",
-      "icon": "pulse",
       "en": "A lively working-line for the pi CLI and the DSH status line, maintained for both from one repo.",
-      "zh": "为 pi CLI 与 DSH 状态栏带来更生动的工作状态行",
-      "tags": ["pi plugin", "DSH plugin"]
+      "zh": "为 pi CLI 与 DSH 状态栏带来更生动的工作状态行"
     },
     {
       "repo": "ccch1mneyyy/pi_pilot",
-      "icon": "pi",
       "en": "Remote control for the pi coding agent: a Flutter app, a Source Hub bridge and a desktop TUI relay.",
-      "zh": "pi coding agent 的手机远程控制端",
-      "tags": ["Flutter", "Remote", "pi"]
+      "zh": "pi coding agent 的手机远程控制端"
     }
+  ],
+  "more": [
+    "ccch1mneyyy/dsh-auth",
+    "ccch1mneyyy/dsh-go-market",
+    "ccch1mneyyy/pi-smart-paste",
+    "ccch1mneyyy/ppt-master-web-image-pipeline"
   ],
   "contrib": [
     {
@@ -62,11 +55,5 @@
     "T-Auto/dsh-std",
     "dsh-tui-ecosystem/dsh-tui-site",
     "Fisfzy/dsh-ego-browser"
-  ],
-  "more": [
-    { "repo": "ccch1mneyyy/dsh-auth", "text": "Subscription OAuth sign-in (ChatGPT/Codex, Claude, SuperGrok) as LLM provider routes for DSH" },
-    { "repo": "ccch1mneyyy/dsh-go-market", "text": "dsh-Go plugin catalog with pinned versions and automated risk checks" },
-    { "repo": "ccch1mneyyy/pi-smart-paste", "text": "Smart clipboard paste for pi on Windows: copy files, paste their paths" },
-    { "repo": "ccch1mneyyy/ppt-master-web-image-pipeline", "text": "Codex skill bridging PPT Master image generation to web image tools" }
   ]
 }

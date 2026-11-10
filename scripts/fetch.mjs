@@ -39,9 +39,10 @@ if (owned) {
   out.ownForks = mine.reduce((s, r) => s + r.forks_count, 0);
 }
 
-out.repos ??= {};
-const wanted = [...cfg.featured, ...cfg.contrib, ...cfg.more].map((x) => x.repo);
+out.repos = {};
+const wanted = [...cfg.featured, ...cfg.contrib].map((x) => x.repo);
 for (const full of wanted) {
+  if (prev.repos?.[full]) out.repos[full] = prev.repos[full];
   const listed = owned?.find((r) => r.full_name.toLowerCase() === full.toLowerCase());
   const r = listed || (await step(full, () => api(`/repos/${full}`)));
   if (r) out.repos[full] = { stars: r.stargazers_count, forks: r.forks_count, language: r.language, ...(r.homepage ? { homepage: r.homepage } : {}) };
@@ -95,18 +96,6 @@ async function calendarFromGraphql() {
 }
 const cal = (await step('calendar (profile page)', calendarFromHtml)) ?? (await step('calendar (GraphQL)', calendarFromGraphql));
 if (cal) out.contributions = cal;
-
-// Avatars embedded in the contribution cards (downloaded once).
-for (const { repo } of cfg.contrib) {
-  const owner = repo.split('/')[0];
-  const file = new URL(`data/avatars/${owner}.png`, root);
-  if (existsSync(file)) continue;
-  await step(`avatar ${owner}`, async () => {
-    const r = await fetch(`https://github.com/${owner}.png?size=96`, { headers: UA });
-    if (!r.ok) throw new Error(`HTTP ${r.status}`);
-    await writeFile(file, Buffer.from(await r.arrayBuffer()));
-  });
-}
 
 // Only touch the timestamp when something actually changed, so quiet days make no commit.
 const strip = ({ updated, ...rest }) => JSON.stringify(rest);
