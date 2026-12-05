@@ -6,8 +6,9 @@
   "lang": "en",
   "mascots": {
     "repo": "ccch1mneyyy/dsh-TUI",
+    "credit": "Deepy & 鲸娘 · the pixel mascots of dsh-TUI and dsh-Go",
     "whale": { "frames": "assets/deepy/frames.json", "play": ["idle", "idle", "idle-spout"] },
-    "girl": { "image": "assets/whale-girl/whale-girl.png", "crop": [55, 31, 394, 387] }
+    "girl": { "frames": "assets/whaleGirl/frames.json", "images": "assets/whaleGirl/img", "grid": [69, 66], "play": ["idle"] }
   },
   "featured": [
     {

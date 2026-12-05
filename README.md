@@ -27,4 +27,5 @@
 <p>
   <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ccch1mneyyy/ccch1mneyyy/main/assets/label-activity-dark.svg"><img src="https://raw.githubusercontent.com/ccch1mneyyy/ccch1mneyyy/main/assets/label-activity-light.svg" alt="Activity" width="100%"></picture>
   <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ccch1mneyyy/ccch1mneyyy/main/assets/activity-dark.svg"><img src="https://raw.githubusercontent.com/ccch1mneyyy/ccch1mneyyy/main/assets/activity-light.svg" alt="Daily contributions over the past year" width="100%"></picture>
+  <a href="https://github.com/ccch1mneyyy/dsh-TUI"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ccch1mneyyy/ccch1mneyyy/main/assets/footer-dark.svg"><img src="https://raw.githubusercontent.com/ccch1mneyyy/ccch1mneyyy/main/assets/footer-light.svg" alt="Deepy &amp; 鲸娘 · the pixel mascots of dsh-TUI and dsh-Go" width="100%"></picture></a>
 </p>

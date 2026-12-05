@@ -8,6 +8,12 @@ export const THEMES = {
   dark: { text: '#f0f6fc', sub: '#9198a1', muted: '#7d8590', line: '#30363d', accent: '#7c95ff' },
 };
 
+// GitHub's language colours, for the dot next to a project's language.
+export const LANGUAGES = {
+  TypeScript: '#3178c6', JavaScript: '#f1e05a', Dart: '#00b4ab', Python: '#3572a5', Rust: '#dea584', Go: '#00add8',
+  Swift: '#f05138', Kotlin: '#a97bff', Shell: '#89e051', HTML: '#e34c26', CSS: '#663399', Vue: '#41b883',
+};
+
 // Octicons "star" (MIT), drawn on a 16×16 grid.
 export const STAR =
   'M8 .25a.75.75 0 0 1 .673.418l1.882 3.815 4.21.612a.75.75 0 0 1 .416 1.279l-3.046 2.97.719 4.192a.751.751 0 0 1-1.088.791L8 12.347l-3.766 1.98a.75.75 0 0 1-1.088-.79l.72-4.194L.818 6.374a.75.75 0 0 1 .416-1.28l4.21-.611L7.327.668A.75.75 0 0 1 8 .25Zm0 2.445L6.615 5.5a.75.75 0 0 1-.564.41l-3.097.45 2.24 2.184a.75.75 0 0 1 .216.664l-.528 3.084 2.769-1.456a.75.75 0 0 1 .698 0l2.77 1.456-.53-3.084a.75.75 0 0 1 .216-.664l2.24-2.183-3.096-.45a.75.75 0 0 1-.564-.41L8 2.694Z';
@@ -41,16 +47,41 @@ export function fit(text, size, maxW) {
 }
 
 /**
- * Animated pixel sprite. `frames` is the sequence to loop: [{ dur: ms, rows: ['..KB..', …] }],
- * one palette character per pixel and '.' for empty. Pixels that never change are drawn once;
- * each distinct frame adds only what differs and is switched on by a stepped CSS animation.
+ * Crops sprite frames ([{ dur: ms, rows: ['..KB..', …] }], '.' = empty) to the area they use.
+ * The bottom edge is the row the sprite rests on most of the time, so it can stand on a line.
+ */
+export function trim(frames) {
+  let x0 = Infinity, x1 = 0, y0 = Infinity;
+  const rest = new Map();
+  for (const { dur, rows } of frames) {
+    let bottom = 0;
+    rows.forEach((row, j) => {
+      const first = row.search(/[^.]/);
+      if (first < 0) return;
+      x0 = Math.min(x0, first);
+      x1 = Math.max(x1, row.search(/\.*$/) - 1);
+      y0 = Math.min(y0, j);
+      bottom = j;
+    });
+    rest.set(bottom, (rest.get(bottom) || 0) + dur);
+  }
+  const y1 = [...rest].sort((a, b) => b[1] - a[1])[0][0];
+  return frames.map(({ dur, rows }) => ({ dur, rows: rows.slice(y0, y1 + 1).map((row) => row.slice(x0, x1 + 1)) }));
+}
+
+/**
+ * Animated pixel sprite: `frames` is the sequence to loop, one palette character per pixel.
+ * The first frame is drawn once as the base; every distinct frame then paints only the pixels
+ * where it differs, switched on by a stepped CSS animation. Pixels that some frame leaves empty
+ * can't be painted over, so those stay out of the base and each frame draws its own.
  * Returns { css, svg, w, h }, with w and h in output units.
  */
 export function sprite(palette, frames, { x = 0, y = 0, s = 1, id = 'sp' } = {}) {
   const distinct = [...new Map(frames.map((f) => [f.rows.join('\n'), f.rows])).values()];
   const indexOf = new Map(distinct.map((rows, i) => [rows.join('\n'), i]));
-  const h = distinct[0].length, w = distinct[0][0].length;
-  const fixed = (i, j) => distinct.every((rows) => rows[j][i] === distinct[0][j][i]);
+  const base = distinct[0];
+  const h = base.length, w = base[0].length;
+  const cleared = base.map((row, j) => [...row].map((ch, i) => ch !== '.' && distinct.some((rows) => rows[j][i] === '.')));
 
   const draw = (rows, keep) => {
     const byColor = new Map();
@@ -60,7 +91,7 @@ export function sprite(palette, frames, { x = 0, y = 0, s = 1, id = 'sp' } = {})
         if (ch === '.' || !keep(i, j)) { i++; continue; }
         let n = 1;
         while (i + n < w && row[i + n] === ch && keep(i + n, j)) n++;
-        byColor.set(ch, `${byColor.get(ch) || ''}M${i} ${j}h${n}v1h-${n}z`);
+        byColor.set(ch, `${byColor.get(ch) || ''}M${i} ${j}h${n}v1h-${n}`);
         i += n;
       }
     });
@@ -70,7 +101,7 @@ export function sprite(palette, frames, { x = 0, y = 0, s = 1, id = 'sp' } = {})
   const total = frames.reduce((sum, f) => sum + f.dur, 0);
   const pct = (ms) => `${Math.round((ms / total) * 1e5) / 1e3}%`;
   let css = `.${id}{opacity:0;animation:${total}ms step-end infinite}.${id}0{opacity:1}`;
-  let groups = '';
+  let layers = '';
   distinct.forEach((rows, k) => {
     // Keyframes only where this frame turns on or off; step-end holds each value until the next stop.
     const stops = [];
@@ -82,9 +113,9 @@ export function sprite(palette, frames, { x = 0, y = 0, s = 1, id = 'sp' } = {})
     }
     css += `@keyframes ${id}${k}{${stops.map(([ms, on]) => `${pct(ms)}{opacity:${on}}`).join('')}100%{opacity:${stops[0][1]}}}`;
     css += `.${id}${k}{animation-name:${id}${k}}`;
-    groups += `<g class="${id} ${id}${k}">${draw(rows, (i, j) => !fixed(i, j))}</g>`;
+    layers += `<g class="${id} ${id}${k}">${draw(rows, (i, j) => cleared[j][i] || rows[j][i] !== base[j][i])}</g>`;
   });
   css += `@media (prefers-reduced-motion:reduce){.${id}{animation:none}}`;
-  const svg = `<g transform="translate(${r1(x)} ${r1(y)}) scale(${s})" shape-rendering="crispEdges">${draw(distinct[0], fixed)}${groups}</g>`;
+  const svg = `<g transform="translate(${r1(x)} ${r1(y)}) scale(${Math.round(s * 1e3) / 1e3})" shape-rendering="crispEdges">${draw(base, (i, j) => !cleared[j][i])}${layers}</g>`;
   return { css, svg, w: w * s, h: h * s };
 }
