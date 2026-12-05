@@ -556,11 +556,15 @@ function footer(t, mode) {
     `<circle cx="${r1(x)}" cy="${r1(y)}" r="${r1(r * 0.3)}" fill="#f2c14e"/></g>`;
   const left = W / 2 - quoteW / 2, right = W / 2 + quoteW / 2;
   const flowers = blossom(left - 16, quoteY - 7, 4.4, 0) + blossom(left - 27, quoteY - 1, 3, 1.8) + blossom(right + 12, quoteY - 5, 3.8, 3.1) + blossom(right + 22, quoteY - 12, 2.6, 4.2);
-  // A small vermilion seal beside the signature.
-  const sealSize = narrow ? 14 : 16, sealX = signX + signW + 4, sealY = signY + signH * 0.56;
+  // A small seal beside the signature, cut in relief: a hairline frame and the character in red,
+  // nothing filled in.
+  const sealSize = narrow ? 13 : 15, sealX = signX + signW + 5, sealY = signY + signH * 0.57, red = '#b9503f';
+  const latin = /^[ -~]+$/.test(cfg.footer.seal || '');
+  const glyphSize = sealSize * (latin ? 0.86 : 0.7);
   const seal = cfg.footer.seal
-    ? `<g transform="rotate(-5 ${r1(sealX + sealSize / 2)} ${r1(sealY + sealSize / 2)})"><g class="sl"><rect x="${r1(sealX)}" y="${r1(sealY)}" width="${sealSize}" height="${sealSize}" rx="2.4" fill="#c4503c"/>` +
-      set(sealX + sealSize / 2, sealY + sealSize * 0.83, cfg.footer.seal, { size: sealSize * 0.8, font: 'kai', fill: t.bg, anchor: 'middle' }) + '</g></g>'
+    ? `<g transform="rotate(-4 ${r1(sealX + sealSize / 2)} ${r1(sealY + sealSize / 2)})"><g class="sl" opacity="0.92">` +
+      `<rect x="${r1(sealX)}" y="${r1(sealY)}" width="${sealSize}" height="${sealSize}" rx="1.6" fill="none" stroke="${red}" stroke-width="1"/>` +
+      set(sealX + sealSize / 2, sealY + sealSize / 2 + glyphSize * (latin ? 0.32 : 0.36), cfg.footer.seal, { size: glyphSize, font: latin ? 'latin' : 'kai', fill: red, anchor: 'middle' }) + '</g></g>'
     : '';
   const body = [
     `<style>${mark.css}${css}</style>`,
