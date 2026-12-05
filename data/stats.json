@@ -8,8 +8,7 @@
   "prs": {
     "voyager-crew/voyager": 21,
     "Fei2411/DS-Bot": 12,
-    "T-Auto/dsh-ops": 16,
-    "oh-my-dsh/dsh-plugin-upgrade-skill": 31
+    "T-Auto/dsh-ops": 16
   },
   "repos": {
     "ccch1mneyyy/dsh-Go": {
@@ -22,16 +21,6 @@
       "forks": 349,
       "language": "TypeScript",
       "homepage": "https://dshtui.com/"
-    },
-    "ccch1mneyyy/working-activity": {
-      "stars": 666,
-      "forks": 237,
-      "language": "TypeScript"
-    },
-    "ccch1mneyyy/pi_pilot": {
-      "stars": 12,
-      "forks": 1,
-      "language": "Dart"
     },
     "voyager-crew/voyager": {
       "stars": 20558,
@@ -46,11 +35,6 @@
     "T-Auto/dsh-ops": {
       "stars": 5498,
       "forks": 193,
-      "language": "JavaScript"
-    },
-    "oh-my-dsh/dsh-plugin-upgrade-skill": {
-      "stars": 317,
-      "forks": 38,
       "language": "JavaScript"
     }
   },
@@ -431,5 +415,5 @@
       84
     ]
   },
-  "updated": "2026-12-05T14:27:08.581Z"
+  "updated": "2026-12-05T14:36:54.825Z"
 }

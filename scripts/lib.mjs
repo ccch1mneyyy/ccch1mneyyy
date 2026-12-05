@@ -1,17 +1,15 @@
 // Shared helpers for the profile SVG renderer: themes, fonts, number and text formatting, pixel sprites.
 
 export const SANS = `-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',sans-serif`;
+// Display type: Georgia for Latin, a Song typeface for Chinese (Latin fonts come first so they win for Latin letters).
+export const SERIF = `Georgia,'Times New Roman','Songti SC',STSong,'Noto Serif CJK SC','Source Han Serif SC',SimSun,serif`;
+// Running Chinese text: a Kai (brush-script) face, which stays readable at small sizes.
+export const KAI = `Georgia,'Times New Roman','Kaiti SC',STKaiti,KaiTi,'AR PL UKai CN','Songti SC',serif`;
 
 // Neutral greys that match GitHub's own page, plus a single accent. Backgrounds stay transparent.
 export const THEMES = {
   light: { text: '#1f2328', sub: '#59636e', muted: '#818b98', line: '#d1d9e0', accent: '#4b6fff' },
   dark: { text: '#f0f6fc', sub: '#9198a1', muted: '#7d8590', line: '#30363d', accent: '#7c95ff' },
-};
-
-// GitHub's language colours, for the dot next to a project's language.
-export const LANGUAGES = {
-  TypeScript: '#3178c6', JavaScript: '#f1e05a', Dart: '#00b4ab', Python: '#3572a5', Rust: '#dea584', Go: '#00add8',
-  Swift: '#f05138', Kotlin: '#a97bff', Shell: '#89e051', HTML: '#e34c26', CSS: '#663399', Vue: '#41b883',
 };
 
 // Octicons "star" (MIT), drawn on a 16×16 grid.

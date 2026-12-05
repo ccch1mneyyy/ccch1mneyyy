@@ -2,64 +2,54 @@
   "user": "ccch1mneyyy",
   "name": "Chimney",
   "taglineZh": "试图用 AI 做点东西 ~",
-  "taglineEn": "Building tools for AI agents · mobile · terminal · plugins",
-  "lang": "en",
+  "taglineEn": "Trying to make a little something with AI.",
+  "story": {
+    "zh": "写了 {repos} 个仓库，攒下 {stars} 颗星星，往别人的项目里合进了 {prs} 个 PR。",
+    "en": "{repos} repositories, {stars} stars, and {prs} pull requests merged into other people's projects."
+  },
+  "tides": {
+    "zh": "{contributions} 次贡献，汇成过去一年的潮汐。",
+    "en": "{contributions} contributions over the past year, drawn as tides."
+  },
   "mascots": {
     "repo": "ccch1mneyyy/dsh-TUI",
     "credit": "Deepy & 鲸娘 · the pixel mascots of dsh-TUI and dsh-Go",
     "whale": { "frames": "assets/deepy/frames.json", "play": ["idle", "idle", "idle-spout"] },
     "girl": { "frames": "assets/whaleGirl/frames.json", "images": "assets/whaleGirl/img", "grid": [69, 66], "play": ["idle"] }
   },
-  "featured": [
+  "works": [
     {
       "repo": "ccch1mneyyy/dsh-Go",
-      "en": "DeepSeek Harness in your pocket: runs natively on your phone and remote-controls your computer.",
-      "zh": "DSH 装进口袋：手机本机运行，也能遥控你的电脑"
+      "zh": "把 DSH 装进口袋：在手机上本机运行，也能遥控你的电脑。",
+      "en": "DeepSeek Harness in your pocket: runs natively on your phone and remote-controls your computer."
     },
     {
       "repo": "ccch1mneyyy/dsh-TUI",
-      "en": "The officially recommended TUI for DSH: fast, lightweight, with smooth mouse support.",
-      "zh": "DSH 官方首推 TUI：高性能低占用，npm 一键安装"
+      "zh": "DSH 官方首推的 TUI：轻、快，鼠标用起来很顺。",
+      "en": "The officially recommended TUI for DSH: fast, lightweight, with smooth mouse support."
     },
-    {
-      "repo": "ccch1mneyyy/working-activity",
-      "en": "A lively working-line for the pi CLI and the DSH status line, maintained for both from one repo.",
-      "zh": "为 pi CLI 与 DSH 状态栏带来更生动的工作状态行"
-    },
-    {
-      "repo": "ccch1mneyyy/pi_pilot",
-      "en": "Remote control for the pi coding agent: a Flutter app, a Source Hub bridge and a desktop TUI relay.",
-      "zh": "pi coding agent 的手机远程控制端"
-    }
-  ],
-  "more": [
-    "ccch1mneyyy/dsh-auth",
-    "ccch1mneyyy/dsh-go-market",
-    "ccch1mneyyy/pi-smart-paste",
-    "ccch1mneyyy/ppt-master-web-image-pipeline"
-  ],
-  "contrib": [
     {
       "repo": "voyager-crew/voyager",
+      "zh": "Gemini、Claude、ChatGPT、DeepSeek 的增强套件，附带一个随处可用的提示词管理器。",
       "en": "Enhancement suite for Gemini, AI Studio, Claude, ChatGPT & DeepSeek, plus a prompt manager for any site."
     },
     {
       "repo": "Fei2411/DS-Bot",
+      "zh": "一支常驻的 DSH bot 小队，bot 之间能互发消息，也能拉群聊天。",
       "en": "A team of long-lived bots for DeepSeek Harness, with bot-to-bot messages and group chats."
     },
     {
       "repo": "T-Auto/dsh-ops",
+      "zh": "DSH 的底层操作工具箱，省 token，也省任务执行的时间。",
       "en": "Low-level operations toolkit for DSH that cuts token usage and task execution time."
-    },
-    {
-      "repo": "oh-my-dsh/dsh-plugin-upgrade-skill",
-      "en": "A skill that keeps DSH plugins upgrading automatically alongside new DSH releases."
     }
   ],
-  "contribMore": [
+  "more": [
+    "ccch1mneyyy/working-activity",
+    "ccch1mneyyy/pi_pilot",
+    "ccch1mneyyy/dsh-auth",
+    "oh-my-dsh/dsh-plugin-upgrade-skill",
     "sixtysevenlf/dsh-blender-plugin",
-    "T-Auto/dsh-std",
-    "dsh-tui-ecosystem/dsh-tui-site",
-    "Fisfzy/dsh-ego-browser"
+    "T-Auto/dsh-std"
   ]
 }

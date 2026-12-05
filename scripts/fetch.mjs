@@ -40,7 +40,7 @@ if (owned) {
 }
 
 out.repos = {};
-const wanted = [...cfg.featured, ...cfg.contrib].map((x) => x.repo);
+const wanted = cfg.works.map((x) => x.repo);
 for (const full of wanted) {
   if (prev.repos?.[full]) out.repos[full] = prev.repos[full];
   const listed = owned?.find((r) => r.full_name.toLowerCase() === full.toLowerCase());
@@ -50,8 +50,10 @@ for (const full of wanted) {
 
 const merged = await step('merged PRs', () => searchCount(`is:pr is:merged author:${cfg.user} -user:${cfg.user}`));
 if (merged !== undefined) out.mergedPRs = merged;
-out.prs ??= {};
-for (const { repo } of cfg.contrib) {
+// Merged PR counts for the works that live in someone else's account.
+const upstream = cfg.works.map((x) => x.repo).filter((repo) => repo.split('/')[0].toLowerCase() !== cfg.user.toLowerCase());
+out.prs = Object.fromEntries(upstream.filter((repo) => prev.prs?.[repo] !== undefined).map((repo) => [repo, prev.prs[repo]]));
+for (const repo of upstream) {
   const n = await step(`PRs in ${repo}`, () => searchCount(`is:pr is:merged author:${cfg.user} repo:${repo}`));
   if (n !== undefined) out.prs[repo] = n;
 }

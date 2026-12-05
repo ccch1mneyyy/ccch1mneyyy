@@ -1,7 +1,7 @@
 // Renders assets/*.svg (light and dark) and README.md from data/config.json, data/stats.json and data/mascots/.
 // Usage: node scripts/render.mjs
 import { readFile, writeFile, mkdir, rm } from 'node:fs/promises';
-import { SANS, THEMES, STAR, LANGUAGES, esc, r1, compact, thousands, measure, fit, trim, sprite } from './lib.mjs';
+import { SERIF, KAI, THEMES, STAR, esc, r1, compact, thousands, measure, fit, trim, sprite } from './lib.mjs';
 
 const root = new URL('..', import.meta.url);
 const readJson = async (p) => JSON.parse(await readFile(new URL(p, root), 'utf8'));
@@ -11,11 +11,11 @@ const mascots = { whale: await readJson('data/mascots/whale.json'), girl: await 
 
 const W = 900;
 const slug = (full) => full.split('/')[1].toLowerCase().replace(/[^a-z0-9_.-]/g, '-');
-const describe = (item) => item[cfg.lang] || item.en || '';
+const isMine = (repo) => repo.split('/')[0].toLowerCase() === cfg.user.toLowerCase();
 
 // Daily contribution counts from the day the account was created (at most the last year).
 const DAY = 864e5;
-const utc = (day) => Date.parse(day.slice(0, 10) + 'T00:00:00Z');
+const utc = (day) => Date.parse(`${day.slice(0, 10)}T00:00:00Z`);
 const calendar = (() => {
   const { start, counts } = stats.contributions;
   const skip = Math.min(Math.max(0, Math.round((utc(stats.joined || start) - utc(start)) / DAY)), counts.length - 1);
@@ -23,147 +23,181 @@ const calendar = (() => {
 })();
 const dateText = (ms, options) => new Date(ms).toLocaleString('en-US', { timeZone: 'UTC', ...options });
 
-const svg = (h, title, body) =>
-  `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${h}" viewBox="0 0 ${W} ${h}" role="img" aria-label="${esc(title)}" font-family="${SANS}"><title>${esc(title)}</title>${body}</svg>\n`;
+// Sentences in the config may mention {repos}, {stars}, {followers}, {prs} and {contributions}.
+const numbers = {
+  repos: thousands(stats.publicRepos), stars: compact(stats.ownStars), followers: thousands(stats.followers),
+  prs: thousands(stats.mergedPRs), contributions: thousands(calendar.days.reduce((sum, v) => sum + v, 0)),
+};
+const fill = (sentence) => sentence.replace(/\{(\w+)\}/g, (all, key) => numbers[key] ?? all);
 
-function text(x, y, str, { size, fill, weight, anchor, spacing } = {}) {
+const svg = (h, title, body) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${h}" viewBox="0 0 ${W} ${h}" role="img" aria-label="${esc(title)}" font-family="${SERIF}"><title>${esc(title)}</title>${body}</svg>\n`;
+
+function text(x, y, str, { size, fill: color, weight, anchor, spacing, italic, family } = {}) {
   const attrs = [
-    `x="${r1(x)}" y="${y}" font-size="${size}" fill="${fill}"`,
+    `x="${r1(x)}" y="${y}" font-size="${size}" fill="${color}"`,
     weight ? `font-weight="${weight}"` : '',
+    italic ? 'font-style="italic"' : '',
+    family ? `font-family="${family}"` : '',
     anchor ? `text-anchor="${anchor}"` : '',
     spacing ? `letter-spacing="${spacing}"` : '',
   ].filter(Boolean).join(' ');
-  return `<text ${attrs} style="font-variant-numeric:tabular-nums">${str}</text>`;
+  return `<text ${attrs}>${str}</text>`;
 }
-const rule = (y, t) => `<rect x="0" y="${y}" width="${W}" height="1" fill="${t.line}"/>`;
+const hairline = (x, y, w, t) => `<rect x="${r1(x)}" y="${y}" width="${r1(w)}" height="1" fill="${t.line}"/>`;
 
-// Name and taglines on the left, the two mascots resting on the hairline on the right,
-// four headline numbers underneath.
-function hero(t) {
-  const figures = [
-    [compact(stats.ownStars), 'Stars'],
-    [thousands(stats.followers), 'Followers'],
-    [thousands(stats.mergedPRs), 'PRs merged upstream'],
-    [thousands(stats.contributions.total), 'Contributions, past year'],
-  ];
-  const col = W / figures.length;
-  const shelf = 178;
+// The cover: name and motto on the left; on the right the two mascots at the water's edge,
+// under a sun by day and a moon by night. A sentence about the numbers sits below the horizon.
+function hero(t, theme) {
+  const horizon = 236;
 
-  // The maid girl stands on the hairline, flush right; the whale floats just left of her.
   const loop = (who) => trim(cfg.mascots[who].play.flatMap((key) => mascots[who].animations[key]));
   const girlFrames = loop('girl'), whaleFrames = loop('whale');
-  const gs = 172 / girlFrames[0].rows.length, ws = 3;
-  const girlX = W - 4 - girlFrames[0].rows[0].length * gs;
-  const girl = sprite(mascots.girl.palette, girlFrames, { x: girlX, y: shelf - 172, s: gs, id: 'g' });
-  const pet = sprite(mascots.whale.palette, whaleFrames, {
-    x: girlX - 14 - whaleFrames[0].rows[0].length * ws, y: shelf - whaleFrames[0].rows.length * ws, s: ws, id: 'w',
-  });
+  const girlH = 172, gs = girlH / girlFrames[0].rows.length, ws = 3;
+  const girlW = girlFrames[0].rows[0].length * gs, whaleW = whaleFrames[0].rows[0].length * ws;
+  const girlX = W - 4 - girlW, whaleX = girlX - 14 - whaleW;
+  const girl = sprite(mascots.girl.palette, girlFrames, { x: girlX, y: horizon - girlH, s: gs, id: 'g' });
+  const whale = sprite(mascots.whale.palette, whaleFrames, { x: whaleX, y: horizon - whaleFrames[0].rows.length * ws, s: ws, id: 'w' });
+
+  // Reflections: a few strokes under each mascot, shorter and fainter with depth, slowly breathing.
+  const ripples = (cx, widths) => widths.map((w, i) =>
+    `<rect class="rp" style="animation-delay:${-i * 0.9}s" x="${r1(cx - w / 2)}" y="${horizon + 9 + i * 8}" width="${w}" height="1.5" rx="0.75" fill="${t.accent}" opacity="${[0.55, 0.38, 0.24, 0.13][i]}"/>`).join('');
+
+  // By day the sun is half-risen on the horizon; by night a crescent hangs among a few stars.
+  const night = theme === 'dark';
+  const sunX = whaleX - 96;
+  const sky = night
+    ? `<path d="M556 57a19 19 0 1 0 0 34a22 22 0 0 1 0-34z" fill="${t.text}" opacity="0.9"/>` +
+      [[392, 66, 2], [436, 30, 2], [470, 104, 2], [508, 44, 3], [604, 36, 2], [628, 112, 2], [672, 70, 3], [706, 28, 2], [588, 150, 2]]
+        .map(([x, y, s], i) => `<rect class="st" style="animation-delay:${-i * 0.7}s" x="${x}" y="${y}" width="${s}" height="${s}" fill="${t.text}"/>`).join('')
+    : `<path d="M${sunX - 30} ${horizon}a30 30 0 0 1 60 0" fill="none" stroke="${t.accent}" stroke-width="1.5" opacity="0.65"/>`;
+
+  const css =
+    '@keyframes rp{0%,100%{transform:scaleX(1)}50%{transform:scaleX(.78)}}' +
+    '.rp{transform-box:fill-box;transform-origin:center;animation:rp 5s ease-in-out infinite}' +
+    '@keyframes st{0%,100%{opacity:.2}50%{opacity:.95}}.st{animation:st 4.2s ease-in-out infinite}' +
+    '@media (prefers-reduced-motion:reduce){.rp,.st{animation:none}}';
 
   const body = [
-    `<style>${girl.css}${pet.css}</style>`,
-    text(-2, 66, `${esc(cfg.name)}<tspan fill="${t.accent}">.</tspan>`, { size: 56, fill: t.text, weight: 700, spacing: -1.4 }),
-    text(0, 110, esc(cfg.taglineZh), { size: 20, fill: t.sub }),
-    text(0, 139, esc(cfg.taglineEn), { size: 16, fill: t.muted }),
+    `<style>${girl.css}${whale.css}${css}</style>`,
+    sky,
+    text(-3, 98, `${esc(cfg.name)}<tspan fill="${t.accent}" font-style="normal">.</tspan>`, { size: 66, fill: t.text, italic: true, spacing: -1 }),
+    text(1, 146, esc(cfg.taglineZh), { size: 23, fill: t.text, spacing: 3 }),
+    text(1, 174, esc(cfg.taglineEn), { size: 15, fill: t.muted, italic: true }),
     girl.svg,
-    pet.svg,
-    rule(shelf, t),
-    ...figures.flatMap(([value, label], i) => [
-      text(i * col, shelf + 49, value, { size: 30, fill: t.text, weight: 600, spacing: -0.4 }),
-      text(i * col, shelf + 74, label, { size: 13, fill: t.muted }),
-    ]),
+    whale.svg,
+    hairline(0, horizon, W, t),
+    ripples(whaleX + whaleW / 2, [84, 56, 34, 16]),
+    ripples(girlX + girlW / 2, [150, 104, 62, 28]),
+    night ? '' : ripples(sunX, [44, 24]),
+    text(1, horizon + 46, esc(fill(cfg.story.zh)), { size: 17, fill: t.sub, family: KAI }),
+    text(1, horizon + 68, esc(fill(cfg.story.en)), { size: 13, fill: t.muted, italic: true }),
   ];
-  return svg(shelf + 86, `${cfg.name} — ${cfg.taglineZh}`, body.join(''));
+  return svg(horizon + 84, `${cfg.name} — ${cfg.taglineZh} ${fill(cfg.story.zh)}`, body.join(''));
 }
 
-// Numbered, tracked heading that opens a section, a quiet note on the right,
-// and a hairline for the first row to sit on.
-function label(t, index, title, note) {
+// Section title in two voices, with a hairline running off to the right.
+function label(t, zh, en) {
+  const enX = measure(zh, 20) + zh.length * 6 + 8;
+  const lineX = enX + measure(en, 14) + 18;
   const body = [
-    text(0, 38, String(index).padStart(2, '0'), { size: 12, fill: t.accent, weight: 600, spacing: 1 }),
-    text(30, 38, esc(title.toUpperCase()), { size: 12, fill: t.muted, weight: 600, spacing: 1.8 }),
-    note ? text(W, 38, esc(note), { size: 12, fill: t.muted, anchor: 'end' }) : '',
-    rule(55, t),
+    text(0, 42, esc(zh), { size: 20, fill: t.text, spacing: 6 }),
+    text(enX, 42, esc(en), { size: 14, fill: t.muted, italic: true }),
+    hairline(lineX, 36, W - lineX, t),
   ];
-  return svg(56, note ? title + ': ' + note : title, body.join(''));
+  return svg(64, `${zh} · ${en}`, body.join(''));
 }
 
-function starCount(t, right, y, n) {
-  const value = compact(n);
-  const x = right - measure(value, 14) - 19;
-  return `<path transform="translate(${r1(x)} ${y - 11.5}) scale(0.8)" fill="${t.muted}" d="${STAR}"/>` + text(right, y, value, { size: 14, fill: t.muted, anchor: 'end' });
-}
-
-// One list entry: title and meta on the first line, a one-line description under it.
-function row(t, { owner, name, description, right, stars, language }) {
-  const title = owner
-    ? `<tspan fill="${t.muted}" font-weight="400">${esc(owner)} / </tspan>${esc(name)}`
-    : esc(name);
-  const body = [
-    text(0, 31, title, { size: 17, fill: t.text, weight: 600 }),
-    right ? text(W, 31, esc(right), { size: 14, fill: t.sub, anchor: 'end' }) : '',
-    stars === undefined ? '' : starCount(t, right ? W - 132 : W, 31, stars),
-    language ? '<circle cx="' + (W - 185) + '" cy="26" r="4.5" fill="' + (LANGUAGES[language] || t.muted) + '"/>' + text(W - 174, 31, esc(language), { size: 14, fill: t.muted }) : '',
-    text(0, 56, esc(fit(description, 14, W - 10)), { size: 14, fill: t.sub }),
-    rule(79, t),
-  ];
-  return svg(80, `${owner ? `${owner}/` : ''}${name}: ${description}`, body.join(''));
-}
-
-function projectRow(t, item) {
-  const info = stats.repos?.[item.repo] || {};
-  return row(t, { name: item.repo.split('/')[1], description: describe(item), stars: info.stars, language: info.language });
-}
-
-function contribRow(t, item) {
+// One entry of the list of works, set like a table of contents: numeral, title, dotted leader, stars;
+// then the description in Chinese and in English, with my part in it on the right.
+const NUMERALS = ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix', 'x'];
+function work(t, item, index) {
   const [owner, name] = item.repo.split('/');
-  const n = stats.prs?.[item.repo];
-  return row(t, {
-    owner, name, description: describe(item), stars: stats.repos?.[item.repo]?.stars,
-    right: n ? `${n} PR${n === 1 ? '' : 's'} merged` : '',
-  });
+  const mine = isMine(item.repo);
+  const info = stats.repos?.[item.repo] || {};
+  const prs = stats.prs?.[item.repo] ?? 0;
+  const left = 46;
+  const title = mine ? esc(name) : `<tspan fill="${t.muted}" font-size="17" font-style="italic">${esc(owner)} / </tspan>${esc(name)}`;
+  const titleW = measure(name, 23) + (mine ? 0 : measure(`${owner} / `, 17) * 0.86); // the italic owner runs narrower
+  const stars = info.stars === undefined ? '' : compact(info.stars);
+  const leaderFrom = left + titleW + 16, leaderTo = W - 24 - measure(stars, 16) - 14;
+  const roleW = 150;
+  const body = [
+    text(0, 32, `${NUMERALS[index] || index + 1}.`, { size: 17, fill: t.accent, italic: true }),
+    text(left, 32, title, { size: 23, fill: t.text }),
+    leaderTo - leaderFrom > 24
+      ? `<line x1="${r1(leaderFrom)}" y1="26" x2="${r1(leaderTo)}" y2="26" stroke="${t.muted}" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="0.1 8" opacity="0.7"/>`
+      : '',
+    stars ? text(W - 22, 32, stars, { size: 16, fill: t.sub, anchor: 'end' }) : '',
+    stars ? `<path transform="translate(${W - 16} 18.5) scale(0.95)" fill="${t.sub}" d="${STAR}"/>` : '',
+    text(left, 61, esc(fit(item.zh || '', 16, W - left - roleW)), { size: 16, fill: t.sub, family: KAI }),
+    text(left, 83, esc(fit(item.en || '', 13, W - left - roleW)), { size: 13, fill: t.muted, italic: true }),
+    text(W, 61, mine ? '作者' : `合并了 ${prs} 个 PR`, { size: 14, fill: t.muted, family: KAI, anchor: 'end' }),
+    text(W, 83, mine ? 'author' : `${prs} PR${prs === 1 ? '' : 's'} merged`, { size: 13, fill: t.muted, italic: true, anchor: 'end' }),
+  ];
+  return svg(106, `${item.repo}: ${item.en || item.zh || ''}`, body.join(''));
 }
 
-// One thin bar per day, the busiest day called out, month ticks underneath.
-function activity(t) {
+// The year as a sea: contributions per day, smoothed into a swell, with fainter lines inside it
+// like depth contours. Calm stretches keep a slight ripple so they still read as water.
+function tides(t) {
   const { first, days } = calendar;
-  const base = 104, top = 26;
-  const pitch = W / days.length;
-  const barW = Math.max(1, pitch * 0.56);
-  const max = Math.max(...days, 1);
-  const peak = days.indexOf(max);
-  let bars = '';
+  const n = days.length, base = 172, height = 118;
+  const smooth = (reach) => days.map((_, i) => {
+    const from = Math.max(0, i - reach), to = Math.min(n - 1, i + reach);
+    let sum = 0;
+    for (let k = from; k <= to; k++) sum += days[k];
+    return sum / (to - from + 1);
+  });
+  const top = Math.max(...smooth(3), 1);
+  // Catmull-Rom through every third day, written as cubic Béziers.
+  const curve = (reach, scale, phase) => {
+    const values = smooth(reach);
+    const pts = [];
+    for (let i = 0; i < n; i += 3) pts.push([(i / (n - 1)) * W, base - Math.sqrt(Math.min(values[i] / top, 1)) * height * scale - 1.3 * Math.sin(i / 3.2 + phase) - 2]);
+    pts.push([W, pts.at(-1)[1]]);
+    let d = `M${r1(pts[0][0])} ${r1(pts[0][1])}`;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)];
+      d += `C${r1(p1[0] + (p2[0] - p0[0]) / 6)} ${r1(p1[1] + (p2[1] - p0[1]) / 6)} ${r1(p2[0] - (p3[0] - p1[0]) / 6)} ${r1(p2[1] - (p3[1] - p1[1]) / 6)} ${r1(p2[0])} ${r1(p2[1])}`;
+    }
+    return d;
+  };
+  const surface = curve(3, 1, 0);
+
   const months = [];
-  days.forEach((v, i) => {
+  days.forEach((_, i) => {
     const date = new Date(first + i * DAY);
-    if (date.getUTCDate() === 1 || i === 0) months.push({ x: i * pitch, name: dateText(date, { month: 'short' }) });
-    if (!v) return;
-    const h = Math.max(2, Math.sqrt(v / max) * (base - top));
-    bars += 'M' + r1(i * pitch) + ' ' + base + 'v' + -r1(h) + 'h' + r1(barW) + 'v' + r1(h) + 'z';
+    if (date.getUTCDate() === 1 || i === 0) months.push({ x: (i / (n - 1)) * W, name: dateText(date, { month: 'short' }) });
   });
   // The opening partial month only gets a label when it has room before the next one.
   if (months.length > 1 && months[1].x - months[0].x < 44) months.shift();
-  const labels = months.filter((m) => m.x < W - 24).map((m) => text(m.x, 129, m.name, { size: 12, fill: t.muted })).join('');
-  const peakNote = thousands(max) + ' on ' + dateText(first + peak * DAY, { month: 'short', day: 'numeric' });
-  const peakX = Math.min(Math.max(peak * pitch + barW / 2, 44), W - 44);
-  const total = days.reduce((sum, v) => sum + v, 0);
+
   const body = [
-    '<path fill="' + t.accent + '" d="' + bars + '"/>',
-    rule(base, t),
-    text(peakX, 16, peakNote, { size: 11, fill: t.sub, anchor: 'middle' }),
-    labels,
+    `<defs><linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${t.accent}" stop-opacity="0.3"/><stop offset="1" stop-color="${t.accent}" stop-opacity="0.03"/></linearGradient></defs>`,
+    `<path d="${surface}L${W} ${base + 6}L0 ${base + 6}Z" fill="url(#sea)"/>`,
+    `<path d="${curve(7, 0.36, 2.1)}" fill="none" stroke="${t.accent}" stroke-width="1" opacity="0.28"/>`,
+    `<path d="${curve(5, 0.68, 1.1)}" fill="none" stroke="${t.accent}" stroke-width="1" opacity="0.5"/>`,
+    `<path d="${surface}" fill="none" stroke="${t.accent}" stroke-width="1.7" stroke-linecap="round"/>`,
+    text(1, 30, esc(fill(cfg.tides.zh)), { size: 17, fill: t.sub, family: KAI }),
+    text(1, 52, esc(fill(cfg.tides.en)), { size: 13, fill: t.muted, italic: true }),
+    months.filter((m) => m.x < W - 24).map((m) => text(m.x, base + 30, m.name, { size: 12, fill: t.muted, italic: true })).join(''),
   ];
-  return svg(138, thousands(total) + ' contributions, day by day', body.join(''));
+  return svg(base + 42, fill(cfg.tides.en), body.join(''));
 }
 
-// Closing line: who the mascots are, and when the numbers were last refreshed.
+// Colophon: a small whale as the printer's mark, the mascot credit, and when the numbers were refreshed.
 function footer(t) {
-  const updated = stats.updated ? 'Updated ' + dateText(Date.parse(stats.updated), { month: 'short', day: 'numeric', year: 'numeric' }) : '';
+  const still = trim([mascots.whale.animations[cfg.mascots.whale.play[0]][0]]);
+  const s = 1.5, w = still[0].rows[0].length * s;
+  const mark = sprite(mascots.whale.palette, still, { x: (W - w) / 2, y: 18, s, id: 'c' });
+  const updated = stats.updated ? ` · updated ${dateText(Date.parse(stats.updated), { month: 'short', day: 'numeric', year: 'numeric' })}` : '';
   const body = [
-    rule(15, t),
-    text(0, 42, esc(cfg.mascots.credit), { size: 12, fill: t.muted }),
-    text(W, 42, esc(updated), { size: 12, fill: t.muted, anchor: 'end' }),
+    `<style>${mark.css}</style>`,
+    mark.svg,
+    text(W / 2, 18 + mark.h + 26, esc(cfg.mascots.credit + updated), { size: 12.5, fill: t.muted, italic: true, anchor: 'middle' }),
   ];
-  return svg(52, cfg.mascots.credit, body.join(''));
+  return svg(18 + mark.h + 44, cfg.mascots.credit, body.join(''));
 }
 
 // ---------- write assets ----------
@@ -173,18 +207,15 @@ await mkdir(assets, { recursive: true });
 let files = 0;
 async function emit(name, draw) {
   for (const [theme, t] of Object.entries(THEMES)) {
-    await writeFile(new URL(`${name}-${theme}.svg`, assets), draw(t));
+    await writeFile(new URL(`${name}-${theme}.svg`, assets), draw(t, theme));
     files++;
   }
 }
 await emit('hero', hero);
-const upstream = cfg.contrib.length + (cfg.contribMore?.length || 0);
-await emit('label-projects', (t) => label(t, 1, 'Projects', thousands(stats.publicRepos) + ' public repositories'));
-await emit('label-open-source', (t) => label(t, 2, 'Open source', 'Merged into ' + upstream + ' upstream projects'));
-await emit('label-activity', (t) => label(t, 3, 'Activity', thousands(calendar.days.filter(Boolean).length) + ' active days since ' + dateText(calendar.first, { month: 'short', year: 'numeric' })));
-for (const item of cfg.featured) await emit(`project-${slug(item.repo)}`, (t) => projectRow(t, item));
-for (const item of cfg.contrib) await emit(`contrib-${slug(item.repo)}`, (t) => contribRow(t, item));
-await emit('activity', activity);
+await emit('label-works', (t) => label(t, '作品', 'selected works'));
+for (const [i, item] of cfg.works.entries()) await emit(`work-${slug(item.repo)}`, (t) => work(t, item, i));
+await emit('label-tides', (t) => label(t, '潮汐', 'tides'));
+await emit('tides', tides);
 await emit('footer', footer);
 
 // ---------- write README.md ----------
@@ -194,7 +225,6 @@ const pic = (name, alt) =>
   `<picture><source media="(prefers-color-scheme: dark)" srcset="${RAW}/${name}-dark.svg"><img src="${RAW}/${name}-light.svg" alt="${esc(alt)}" width="100%"></picture>`;
 const link = (href, inner) => `<a href="${href}">${inner}</a>`;
 const names = (repos) => repos.map((r) => link(`${GH}/${r}`, r.split('/')[1])).join(' · ');
-const mergedIn = (repo) => `${GH}/${repo}/pulls?q=is%3Apr+author%3A${cfg.user}+is%3Amerged`;
 const mergedAll = `${GH}/search?q=is%3Apr+author%3A${cfg.user}+is%3Amerged+-user%3A${cfg.user}&type=pullrequests`;
 
 const readme = `<!-- Generated by scripts/render.mjs from data/config.json. Edit the config, not this file. -->
@@ -204,19 +234,14 @@ const readme = `<!-- Generated by scripts/render.mjs from data/config.json. Edit
 </p>
 
 <p>
-  ${pic('label-projects', 'Projects')}
-${cfg.featured.map((p) => `  ${link(`${GH}/${p.repo}`, pic(`project-${slug(p.repo)}`, `${p.repo.split('/')[1]}: ${describe(p)}`))}`).join('\n')}
+  ${pic('label-works', '作品 · Selected works')}
+${cfg.works.map((p) => `  ${link(`${GH}/${p.repo}`, pic(`work-${slug(p.repo)}`, `${p.repo}: ${p.en || p.zh || ''}`))}`).join('\n')}
 </p>
-${cfg.more?.length ? `\n<sub>Also&nbsp; ${names(cfg.more)}</sub>\n` : ''}
+${cfg.more?.length ? `\n<sub>还有&nbsp; ${names(cfg.more)} · ${link(mergedAll, 'all merged PRs')}</sub>\n` : ''}
 <p>
-  ${pic('label-open-source', 'Open source')}
-${cfg.contrib.map((c) => `  ${link(mergedIn(c.repo), pic(`contrib-${slug(c.repo)}`, `${c.repo}: ${stats.prs?.[c.repo] ?? 0} PRs merged`))}`).join('\n')}
-</p>
-${cfg.contribMore?.length ? `\n<sub>Also&nbsp; ${names(cfg.contribMore)} · ${link(mergedAll, 'all merged PRs')}</sub>\n` : ''}
-<p>
-  ${pic('label-activity', 'Activity')}
-  ${pic('activity', 'Daily contributions over the past year')}
-  ${link(GH + '/' + cfg.mascots.repo, pic('footer', cfg.mascots.credit))}
+  ${pic('label-tides', '潮汐 · Tides')}
+  ${pic('tides', fill(cfg.tides.en))}
+  ${link(`${GH}/${cfg.mascots.repo}`, pic('footer', cfg.mascots.credit))}
 </p>
 `;
 await writeFile(new URL('README.md', root), readme);
