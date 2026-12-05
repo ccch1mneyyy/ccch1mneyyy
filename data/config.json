@@ -1,9 +1,9 @@
 {
   "user": "ccch1mneyyy",
   "name": "Chimney",
-  "taglineZh": "试图用 AI 做点东西 ~",
-  "taglineEn": "Trying to build things with AI.",
-  "motto": { "text": "Ancora imparo.", "zh": "我仍在学习。", "by": "相传米开朗基罗晚年语" },
+  "taglineZh": "一个试图用AI做点东西的普通人",
+  "taglineEn": "An ordinary person trying to build things with AI.",
+  "motto": { "text": "Ancora imparo.", "zh": "我仍在学习。" },
   "story": {
     "zh": "公开仓库 {repos} 个，一共 {stars} star；还有 {prs} 个 PR 合进了别人的项目。",
     "en": "{repos} public repos, {stars} stars; plus {prs} PRs merged into other people's projects."
@@ -15,17 +15,23 @@
   },
   "roles": {
     "author": { "zh": "作者", "en": "author" },
-    "contributor": { "zh": "贡献 {n} 个 PR", "en": "{n} PRs merged" }
+    "contributor": {
+      "zh": "贡献 {n} 个 PR",
+      "en": "{n} PRs merged"
+    }
   },
   "year": {
     "zh": "一共 {contributions} 次贡献。",
     "en": "{contributions} contributions in all."
   },
+  "footer": {
+    "quote": "苔花如米小，也学牡丹开。",
+    "note": "Deepy & 鲸娘 · dsh-TUI"
+  },
   "mascots": {
     "repo": "ccch1mneyyy/dsh-TUI",
-    "credit": "鲸鱼叫 Deepy，女仆娘叫鲸娘，都是 dsh-TUI 的吉祥物",
-    "whale": { "frames": "assets/deepy/frames.json", "play": ["idle", "idle", "idle-spout"] },
-    "girl": { "frames": "assets/whaleGirl/frames.json", "images": "assets/whaleGirl/img", "grid": [69, 66], "play": ["idle"] }
+    "whale": { "frames": "assets/deepy/frames.json", "play": [ "idle", "idle", "idle-spout" ] },
+    "girl": { "frames": "assets/whaleGirl/frames.json", "images": "assets/whaleGirl/img", "grid": [ 69, 66 ], "play": [ "idle" ] }
   },
   "works": [
     {
