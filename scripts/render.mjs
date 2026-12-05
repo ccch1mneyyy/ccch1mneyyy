@@ -453,8 +453,10 @@ function footer(t, mode) {
   const s = 1.5, w = frames[0].rows[0].length * s, h = frames[0].rows.length * s, top = 16;
   const mark = sprite(mascots.whale.palette, frames, { x: (W - w) / 2, y: top, s, id: 'c' });
   const quoteY = top + h + 58;
-  const signW = narrow ? 250 : 300, k = signW / signature.width, signH = signature.height * k;
-  const signX = (W - signW) / 2, signY = quoteY + 30;
+  const signW = narrow ? 190 : 220, k = signW / signature.width, signH = signature.height * k;
+  const signX = (W - signW) / 2, signY = quoteY + 28;
+  // The caption tucks under the left half of the signature, before its closing loop.
+  const captionSize = narrow ? 8.5 : 9, captionSpacing = narrow ? 1.1 : 1.3;
   const css = motion(
     RIPPLE +
     '@keyframes wr{0%{transform:scaleX(0)}14%,100%{transform:scaleX(1)}}.wr{transform-origin:0 0;animation:wr 16s ease-in-out infinite}' +
@@ -467,7 +469,7 @@ function footer(t, mode) {
     set(W / 2, quoteY, cfg.footer.quote, { size: narrow ? 16.5 : 18, font: 'kai', fill: t.sub, anchor: 'middle', spacing: 2 }),
     `<clipPath id="pen"><rect class="wr" width="${signature.width}" height="${signature.height}"/></clipPath>`,
     `<g class="fd" transform="translate(${r1(signX)} ${r1(signY)}) scale(${Math.round(k * 1e4) / 1e4})"><path clip-path="url(#pen)" fill="${t.text}" fill-rule="evenodd" d="${signature.d}"/></g>`,
-    cfg.footer.caption ? set(signX + 2, signY + signH * 0.87, fill(cfg.footer.caption), { size: narrow ? 9.5 : 11, fill: t.muted, spacing: narrow ? 1.5 : 1.9 }) : '',
+    cfg.footer.caption ? set(signX + 2, signY + signH * 0.87, fill(cfg.footer.caption), { size: captionSize, fill: t.muted, spacing: captionSpacing }) : '',
   ];
   return svg(t, W, Math.round(signY + signH + 18), `${cfg.footer.quote} — ${cfg.name}`, body.join(''));
 }
