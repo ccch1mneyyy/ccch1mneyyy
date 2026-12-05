@@ -8,6 +8,7 @@
 //
 // Usage: node scripts/render.mjs      (PROFILE_NOW=2026-07-01T20:00:00Z to preview another moment)
 import { readFile, writeFile, mkdir, rm } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import { SERIF, KAI, THEMES, STAR, esc, r1, compact, thousands, measure, fit, wrap, trim, sprite, typePath, typeWidth } from './lib.mjs';
 
 const root = new URL('..', import.meta.url);
@@ -490,9 +491,14 @@ const assets = new URL('assets/', root);
 await rm(assets, { recursive: true, force: true });
 await mkdir(assets, { recursive: true });
 let files = 0;
+// A short hash of each file's content. The README adds it to the file's address, so a browser
+// that cached yesterday's image under the same name fetches today's instead.
+const version = {};
 async function emit(name, draw, which = ['light', 'dark', 'narrow']) {
   for (const mode of which) {
-    await writeFile(new URL(`${name}-${mode}.svg`, assets), draw(modes[mode], mode));
+    const content = draw(modes[mode], mode);
+    await writeFile(new URL(`${name}-${mode}.svg`, assets), content);
+    version[`${name}-${mode}`] = createHash('sha1').update(content).digest('hex').slice(0, 8);
     files++;
   }
 }
@@ -512,10 +518,11 @@ const RAW = `https://raw.githubusercontent.com/${cfg.user}/${cfg.user}/main/asse
 const GH = 'https://github.com';
 // Narrow screens get the adaptive file; otherwise GitHub picks dark or light. The width rule must
 // come first and must not mention the colour scheme (see the note at the top of this file).
+const url = (file) => `${RAW}/${file}.svg?v=${version[file]}`;
 const pic = (name, alt) =>
-  `<picture><source media="(max-width: 600px)" srcset="${RAW}/${name}-narrow.svg"><source media="(prefers-color-scheme: dark)" srcset="${RAW}/${name}-dark.svg"><img src="${RAW}/${name}-light.svg" alt="${esc(alt)}" width="100%"></picture>`;
+  `<picture><source media="(max-width: 600px)" srcset="${url(`${name}-narrow`)}"><source media="(prefers-color-scheme: dark)" srcset="${url(`${name}-dark`)}"><img src="${url(`${name}-light`)}" alt="${esc(alt)}" width="100%"></picture>`;
 const chipPic = (name, alt) =>
-  `<picture><source media="(prefers-color-scheme: dark)" srcset="${RAW}/${name}-dark.svg"><img src="${RAW}/${name}-light.svg" alt="${esc(alt)}" height="26"></picture>`;
+  `<picture><source media="(prefers-color-scheme: dark)" srcset="${url(`${name}-dark`)}"><img src="${url(`${name}-light`)}" alt="${esc(alt)}" height="26"></picture>`;
 const link = (href, inner) => `<a href="${href}">${inner}</a>`;
 const mergedAll = `${GH}/search?q=is%3Apr+author%3A${cfg.user}+is%3Amerged+-user%3A${cfg.user}&type=pullrequests`;
 const also = cfg.more?.length
