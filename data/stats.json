@@ -2,8 +2,8 @@
   "followers": 1897,
   "publicRepos": 31,
   "joined": "2026-03-14T10:37:13Z",
-  "ownStars": 48417,
-  "ownForks": 2599,
+  "ownStars": 48416,
+  "ownForks": 2600,
   "mergedPRs": 113,
   "prs": {
     "voyager-crew/voyager": 21,
@@ -12,8 +12,8 @@
   },
   "repos": {
     "ccch1mneyyy/dsh-Go": {
-      "stars": 38788,
-      "forks": 1844,
+      "stars": 38787,
+      "forks": 1845,
       "language": "Dart",
       "created": "2026-10-25T08:09:52Z"
     },
@@ -419,9 +419,9 @@
       103
     ]
   },
-  "updated": "2026-12-05T16:48:05.717Z",
+  "updated": "2026-12-05T16:51:59.416Z",
   "latest": {
     "repo": "ccch1mneyyy/dsh-Go",
-    "pushed": "2026-12-05T16:44:33Z"
+    "pushed": "2026-12-05T16:51:46Z"
   }
 }
