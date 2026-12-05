@@ -46,7 +46,8 @@
   "milestone": "{name} 开坑",
   "footer": {
     "quote": "苔花如米小，也学牡丹开。",
-    "caption": "OPEN SOURCE © {year}"
+    "caption": "OPEN SOURCE © {year}",
+    "seal": "鲸"
   },
   "mascots": {
     "repo": "ccch1mneyyy/dsh-TUI",

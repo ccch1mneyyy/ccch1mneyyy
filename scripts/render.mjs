@@ -114,6 +114,33 @@ const starIcon = (t, x, y, size, attrs = '') => `<path ${attrs} transform="trans
 // Every animation is a CSS class; `motion` wraps a piece's rules and switches them off for reduced motion.
 const motion = (rules, classes) => `${rules}@media (prefers-reduced-motion:reduce){${classes}{animation:none}}`;
 
+// Things arrive softly, one after another: `enter(delay, …)` fades its content in from a few pixels below.
+const ENTER = '@keyframes in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}.in{animation:in .9s cubic-bezier(.2,.7,.2,1) both}';
+const enter = (delay, inner) => (inner ? `<g class="in" style="animation-delay:${delay}s">${inner}</g>` : '');
+// A slow breath: opacity easing between `low` and 1.
+const breath = (name, low, seconds) => `@keyframes ${name}{0%,100%{opacity:1}50%{opacity:${low}}}.${name}{animation:${name} ${seconds}s ease-in-out infinite}`;
+
+// Cetus, the whale, as a faint constellation: stars at their rough places, joined by hairlines.
+// [x, y] in a unit box; the lines index into the stars.
+const CETUS = {
+  stars: [[0.86, 0.2], [0.8, 0.06], [0.71, 0.09], [0.69, 0.23], [0.77, 0.31], [0.67, 0.38], [0.57, 0.48], [0.42, 0.63], [0.35, 0.56], [0.25, 0.61], [0.07, 0.52], [0.38, 0.84], [0.21, 0.88]],
+  lines: [[0, 1, 2, 3, 4, 0], [4, 5, 6, 7], [7, 8, 9, 10], [7, 11, 12, 10]],
+};
+function constellation(t, x, y, w, h) {
+  const at = ([u, v]) => [r1(x + u * w), r1(y + v * h)];
+  const lines = CETUS.lines.map((line) => `M${line.map((i) => at(CETUS.stars[i]).join(' ')).join('L')}`).join('');
+  return `<path class="cn" d="${lines}" fill="none" stroke="${t.text}" stroke-width="0.7"/>` +
+    CETUS.stars.map((star, i) => { const [sx, sy] = at(star); return `<rect class="st" style="animation-delay:${-i * 0.5}s" x="${sx - 1}" y="${sy - 1}" width="2" height="2" fill="${t.text}"/>`; }).join('');
+}
+
+// A small boat far out on the water, drifting; at night it carries a lamp.
+function boat(t, x, horizon, night) {
+  const s = 1.5, rows = ['..#..', '.##..', '###..', '#####', '.###.'];
+  const hull = rows.map((row, j) => [...row].map((ch, i) => (ch === '#' ? `<rect x="${i * s}" y="${(j - 5) * s}" width="${s}" height="${s}"/>` : '')).join('')).join('');
+  return `<g transform="translate(${x} ${horizon})"><g class="bo"><g class="bb" fill="${night ? t.text : t.accent}" opacity="${night ? 0.45 : 0.55}">${hull}</g>` +
+    (night ? `<rect class="tw" x="${2 * s}" y="${-6.2 * s}" width="${s}" height="${s}" fill="#ffd76a"/>` : '') + '</g></g>';
+}
+
 // Reflections on water: a few strokes, shorter and fainter with depth, slowly breathing.
 const RIPPLE = '@keyframes rp{0%,100%{transform:scaleX(1)}50%{transform:scaleX(.78)}}.rp{transform-box:fill-box;transform-origin:center;animation:rp 5s ease-in-out infinite}';
 const ripples = (t, cx, y, widths) => widths.map((w, i) =>
@@ -180,11 +207,13 @@ function hero(t, mode) {
   const narrow = mode === 'narrow';
   const g = narrow
     ? { w: 420, pad: 10, face: [34, 42, 22], name: [68, 58, 54], zh: [96, 18.5, 1], en: [119, 14.5], horizon: 276, girl: 132, whale: 2.25, gap: 8, moon: [84, 178, 15], sunR: 24,
-        stars: [[20, 142, 2], [150, 214, 3], [196, 138, 2], [236, 184, 2], [262, 152, 2], [30, 238, 2], [176, 248, 2], [128, 160, 2]], clouds: [[146, 148, 3], [22, 208, 2.5]], shoot: [250, 138, -90, 36],
-        sky: { x0: 0, x1: 420, y0: 128, count: 9 }, girlRipples: [104, 62], whaleRipples: [56, 30], sunRipples: [34, 18] }
+        stars: [[20, 142, 2], [30, 238, 2], [176, 250, 2], [132, 232, 2]], clouds: [[146, 148, 3], [22, 208, 2.5]], shoot: [250, 138, -90, 36],
+        cetus: [138, 136, 112, 76], boat: 150, drift: 26, birds: [[226, 172, 0.8], [240, 180, 0.6]],
+        sky: { x0: 0, x1: 420, y0: 128, count: 9 }, girlRipples: [104, 62], whaleRipples: [56, 30], sunRipples: [34, 18], moonRipples: [26, 14] }
     : { w: 900, pad: 0, face: [42, 72, 32], name: [94, 98, 78], zh: [154, 23, 2], en: [181, 17], horizon: 236, girl: 172, whale: 3, gap: 14, moon: [548, 74, 19], sunR: 30,
-        stars: [[392, 66, 2], [436, 30, 2], [470, 104, 2], [508, 44, 3], [604, 36, 2], [628, 112, 2], [672, 70, 3], [706, 28, 2], [588, 150, 2], [330, 24, 2], [650, 148, 2]], clouds: [[404, 78, 4], [606, 36, 3]], shoot: [560, 10, -120, 48],
-        sky: { x0: 310, x1: 900, y0: 0, count: 13 }, girlRipples: [150, 104, 62, 28], whaleRipples: [84, 56, 34, 16], sunRipples: [44, 24] };
+        stars: [[604, 36, 2], [628, 112, 2], [672, 70, 3], [706, 28, 2], [588, 150, 2], [650, 148, 2], [352, 22, 2]], clouds: [[404, 78, 4], [606, 36, 3]], shoot: [560, 10, -120, 48],
+        cetus: [398, 20, 134, 100], boat: 352, drift: 44, birds: [[500, 118, 1], [518, 128, 0.75]],
+        sky: { x0: 310, x1: 900, y0: 0, count: 13 }, girlRipples: [150, 104, 62, 28], whaleRipples: [84, 56, 34, 16], sunRipples: [44, 24], moonRipples: [34, 18] };
   const { w: W, pad, horizon } = g;
 
   const girlFrames = loop('girl'), whaleFrames = loop('whale');
@@ -194,20 +223,28 @@ function hero(t, mode) {
   const girl = sprite(mascots.girl.palette, girlFrames, { x: girlX, y: horizon - g.girl, s: gs, id: 'g' });
   const whale = sprite(mascots.whale.palette, whaleFrames, { x: whaleX, y: horizon - whaleFrames[0].rows.length * ws, s: ws, id: 'w' });
 
-  // By day: the sun half-risen with a slow ring of rays, and two clouds drifting.
-  // By night: the moon at its real phase, stars, and now and then a shooting star.
+  // By day: the sun half-risen, glowing slowly inside a ring of rays; two clouds; a boat far out.
+  // By night: the moon at its real phase and its light on the water, the whale's own constellation
+  // among the stars, the boat's lamp, and now and then a shooting star.
   const sunX = narrow ? pad + 76 : whaleX - 96;
   const cloud = ([x, y, s], delay) =>
     `<g class="cl" style="animation-delay:${-delay}s" fill="${t.accent}" opacity="0.16">` +
     [[3, 0, 4], [1, 1, 8], [0, 2, 11]].map(([cx, cy, cw]) => `<rect x="${x + cx * s}" y="${y + cy * s}" width="${cw * s}" height="${s}"/>`).join('') + '</g>';
   const day =
     `<g clip-path="url(#above)"><circle class="ry" cx="${r1(sunX)}" cy="${horizon}" r="${g.sunR + 12}" fill="none" stroke="${t.accent}" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="1 10" opacity="0.6"/></g>` +
+    `<g clip-path="url(#above)"><circle class="gw" cx="${r1(sunX)}" cy="${horizon}" r="${g.sunR + 5}" fill="none" stroke="${t.accent}" stroke-width="5"/></g>` +
     `<path d="M${r1(sunX - g.sunR)} ${horizon}a${g.sunR} ${g.sunR} 0 0 1 ${g.sunR * 2} 0" fill="none" stroke="${t.accent}" stroke-width="1.5" opacity="0.65"/>` +
-    g.clouds.map((c, i) => cloud(c, i * 9)).join('');
+    g.clouds.map((c, i) => cloud(c, i * 9)).join('') +
+    // two gulls, far off
+    `<g class="bd" fill="none" stroke="${t.accent}" stroke-width="1.1" stroke-linecap="round" opacity="0.55">` +
+    g.birds.map(([x, y, s], i) => `<g transform="translate(${x} ${y}) scale(${s})"><path class="fp" style="animation-delay:${-i * 0.4}s" d="M-5 0q2.5 -3 5 0q2.5 -3 5 0"/></g>`).join('') + '</g>' +
+    boat(t, g.boat, horizon, false);
   const night =
     moon(t, ...g.moon) +
+    constellation(t, ...g.cetus) +
     g.stars.map(([x, y, s], i) => `<rect class="st" style="animation-delay:${-i * 0.7}s" x="${x}" y="${y}" width="${s}" height="${s}" fill="${t.text}"/>`).join('') +
-    `<path class="sh" d="M${g.shoot[0]} ${g.shoot[1]}l-30 12" fill="none" stroke="${t.text}" stroke-width="1.5" stroke-linecap="round"/>`;
+    `<path class="sh" d="M${g.shoot[0]} ${g.shoot[1]}l-30 12" fill="none" stroke="${t.text}" stroke-width="1.5" stroke-linecap="round"/>` +
+    boat(t, g.boat, horizon, true);
   const sky = { ...g.sky, y1: horizon };
 
   // The avatar sits before the name as a round portrait, inside a thin ring and a slow ring of dots.
@@ -229,8 +266,18 @@ function hero(t, mode) {
     `@keyframes sh{0%{opacity:0;transform:translate(0,0)}2%{opacity:1}9%,100%{opacity:0;transform:translate(${g.shoot[2]}px,${g.shoot[3]}px)}}.sh{opacity:0;animation:sh 11s ease-in 3s infinite}` +
     '@keyframes ry{to{transform:rotate(360deg)}}.ry{transform-box:fill-box;transform-origin:center;animation:ry 80s linear infinite}' +
     '@keyframes cl{0%,100%{transform:translateX(0)}50%{transform:translateX(44px)}}.cl{animation:cl 28s ease-in-out infinite}' +
-    '@keyframes dr{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}.dr{animation:dr 1.6s .3s ease-out both}',
-    '.rp,.tw,.fall,.sway,.st,.ha,.sh,.ry,.cl,.dr');
+    '@keyframes dr{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}.dr{animation:dr 1.6s .5s ease-out both}' +
+    ENTER + breath('dot', 0.4, 4.8) +
+    // the horizon is drawn from the left, and every so often a glint of light runs along it
+    '@keyframes hz{from{transform:scaleX(0)}to{transform:scaleX(1)}}.hz{transform-origin:0 0;animation:hz 1.5s .2s cubic-bezier(.3,.7,.2,1) both}' +
+    `@keyframes gl{0%{transform:translateX(-90px);opacity:0}6%{opacity:1}40%{opacity:1}48%,100%{transform:translateX(${W}px);opacity:0}}.gl{animation:gl 13s ease-in-out 2s infinite both}` +
+    '@keyframes gw{0%,100%{opacity:.04}50%{opacity:.2}}.gw{animation:gw 7s ease-in-out infinite}' +
+    '@keyframes cn{0%,100%{opacity:.08}50%{opacity:.3}}.cn{animation:cn 9s ease-in-out infinite}' +
+    `@keyframes bo{0%,100%{transform:translateX(0)}50%{transform:translateX(${g.drift}px)}}.bo{animation:bo 64s ease-in-out infinite}` +
+    '@keyframes bb{0%,100%{transform:translateY(0)}50%{transform:translateY(-1px)}}.bb{animation:bb 3.4s ease-in-out infinite}' +
+    '@keyframes bd{0%,100%{transform:translate(0,0)}50%{transform:translate(46px,-9px)}}.bd{animation:bd 46s ease-in-out infinite}' +
+    '@keyframes fp{0%,100%{transform:scaleY(1)}50%{transform:scaleY(.25)}}.fp{transform-origin:0 0;animation:fp 1.4s ease-in-out infinite}',
+    '.rp,.tw,.fall,.sway,.st,.ha,.sh,.ry,.cl,.dr,.in,.dot,.hz,.gl,.gw,.cn,.bo,.bb,.bd,.fp');
 
   // Below the horizon.
   const mottoSize = narrow ? 23 : 27;
@@ -256,45 +303,51 @@ function hero(t, mode) {
   const body = [
     `<style>${girl.css}${whale.css}${css}</style>`,
     `<clipPath id="above"><rect x="0" y="0" width="${W}" height="${horizon}"/></clipPath>`,
-    dayNight(mode, day, night),
-    portrait,
-    set(nameX, nameY, cfg.name, { size: nameSize, font: 'italic', fill: t.text }),
-    set(nameX + nameW + 1, nameY, '.', { size: nameSize, fill: t.accent }),
+    `<defs><linearGradient id="glint">${accentStop(t, 0, 0)}${accentStop(t, 0.5, 0.95)}${accentStop(t, 1, 0)}</linearGradient></defs>`,
+    // The page assembles itself in a quiet order: name, taglines, the scene, then what lies below.
+    enter(0.9, dayNight(mode, day, night)),
+    enter(0, portrait +
+      set(nameX, nameY, cfg.name, { size: nameSize, font: 'italic', fill: t.text }) +
+      `<g class="dot">${set(nameX + nameW + 1, nameY, '.', { size: nameSize, fill: t.accent })}</g>`),
     // A pen stroke under the name that draws itself once.
     `<path class="dr" pathLength="1" d="M${nameX} ${nameY + 17}c${r1(nameW * 0.19)} -7 ${r1(nameW * 0.38)} 5 ${r1(nameW * 0.58)} -2s${r1(nameW * 0.28)} -5 ${r1(nameW * 0.44)} 1" fill="none" stroke="${t.accent}" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="1 1.2" opacity="0.7"/>`,
-    set(pad + 1, g.zh[0], cfg.taglineZh, { size: g.zh[1], font: 'kai', fill: t.text, spacing: g.zh[2] }),
-    set(pad + 1, g.en[0], cfg.taglineEn, { size: g.en[1], font: 'italic', fill: t.muted }),
-    girl.svg,
-    whale.svg,
+    enter(0.3, set(pad + 1, g.zh[0], cfg.taglineZh, { size: g.zh[1], font: 'kai', fill: t.text, spacing: g.zh[2] })),
+    enter(0.5, set(pad + 1, g.en[0], cfg.taglineEn, { size: g.en[1], font: 'italic', fill: t.muted })),
+    enter(0.7, girl.svg + whale.svg),
     `<g clip-path="url(#above)">${dayNight(mode, weather(t, false, sky), weather(t, true, sky))}</g>`,
-    hairline(t, pad, horizon, W - pad * 2),
-    ripples(t, whaleX + whaleW / 2, horizon + 9, g.whaleRipples),
-    ripples(t, girlX + girlW / 2, horizon + 9, g.girlRipples),
-    dayNight(mode, ripples(t, sunX, horizon + 9, g.sunRipples), ''),
-    set(pad, mottoY, cfg.motto.text, { size: mottoSize, font: 'italic', fill: t.text }),
-    cfg.motto.zh ? set(pad + mottoW + 14, mottoY, cfg.motto.zh, { size: narrow ? 16 : 18, font: 'kai', fill: t.sub }) : '',
-    ...below,
+    `<g class="hz">${hairline(t, pad, horizon, W - pad * 2)}</g>`,
+    `<rect class="gl" x="0" y="${horizon - 0.5}" width="90" height="2" fill="url(#glint)"/>`,
+    enter(1.1, ripples(t, whaleX + whaleW / 2, horizon + 9, g.whaleRipples) +
+      ripples(t, girlX + girlW / 2, horizon + 9, g.girlRipples) +
+      dayNight(mode, ripples(t, sunX, horizon + 9, g.sunRipples), ripples(t, g.moon[0], horizon + 9, g.moonRipples))),
+    enter(1.2, set(pad, mottoY, cfg.motto.text, { size: mottoSize, font: 'italic', fill: t.text }) +
+      // a small diamond sets the motto apart from its reading
+      (cfg.motto.zh
+        ? `<path class="tw" transform="translate(${r1(pad + mottoW + 13)} ${mottoY - mottoSize * 0.27}) rotate(45)" d="M-2.2 -2.2h4.4v4.4h-4.4z" fill="${t.accent}"/>` +
+          set(pad + mottoW + 26, mottoY, cfg.motto.zh, { size: narrow ? 16 : 18, font: 'kai', fill: t.sub })
+        : '')),
+    enter(1.5, below.join('')),
   ];
   return svg(t, W, horizon + (narrow ? 148 : 130), `${cfg.name} — ${cfg.taglineZh} ${cfg.motto.text} ${starCount} ${cfg.stars.caption}`, body.join(''));
 }
 
 // ---------- section title ----------
-// In two voices; a waterline runs off to the right and ends in a sparkle.
+// In two voices; a waterline runs off to the right and ends in three sparkles, small, large, small.
 function label(t, mode, zh, en) {
   const narrow = mode === 'narrow';
   const W = narrow ? 420 : 900, pad = narrow ? 10 : 0;
   const zhSize = narrow ? 18.5 : 21, spacing = narrow ? 4 : 6;
   const enX = pad + typeWidth(zh, { size: zhSize, font: 'kai', spacing }) + 14;
   const lineX = enX + typeWidth(en, { size: narrow ? 14.5 : 16, font: 'italic' }) + 16;
-  const y = narrow ? 36 : 42;
+  const y = narrow ? 42 : 52, big = narrow ? 6 : 7;
   const body = [
-    `<style>${motion(WATER + twinkle(0.25), '.wl,.tw')}</style>`,
-    set(pad, y, zh, { size: zhSize, font: 'kai', fill: t.text, spacing }),
-    set(enX, y, en, { size: narrow ? 14.5 : 16, font: 'italic', fill: t.muted }),
-    waterline(t, lineX, y - 6, W - pad - 22 - lineX),
-    sparkle(t, W - pad - 8, y - 6, narrow ? 6 : 7),
+    `<style>${motion(WATER + twinkle(0.2) + ENTER, '.wl,.tw,.in')}</style>`,
+    enter(0, set(pad, y, zh, { size: zhSize, font: 'kai', fill: t.text, spacing })),
+    enter(0.15, set(enX, y, en, { size: narrow ? 14.5 : 16, font: 'italic', fill: t.muted })),
+    enter(0.3, waterline(t, lineX, y - 6, W - pad - 40 - lineX) +
+      sparkle(t, W - pad - 30, y - 3, 2.6, 1.2) + sparkle(t, W - pad - 17, y - 7, big, 0) + sparkle(t, W - pad - 4, y - 2, 3.2, 2.4)),
   ];
-  return svg(t, W, narrow ? 54 : 64, `${zh} · ${en}`, body.join(''));
+  return svg(t, W, narrow ? 60 : 74, `${zh} · ${en}`, body.join(''));
 }
 
 // ---------- one entry of the list of works ----------
@@ -317,9 +370,10 @@ function work(t, mode, item, index) {
   const starsRight = W - pad - (narrow ? 19 : 24);
   const leaderFrom = left + prefixW + typeWidth(name, { size: nameSize }) + 14;
   const leaderTo = starsRight - typeWidth(stars, { size: starSize }) - 12;
-  const css = motion('@keyframes ld{to{stroke-dashoffset:-8.1}}.ld{animation:ld 2.6s linear infinite}' + twinkle(0.45), '.ld,.tw');
+  const css = motion('@keyframes ld{to{stroke-dashoffset:-8.1}}.ld{animation:ld 2.6s linear infinite}' + twinkle(0.45) + ENTER, '.ld,.tw,.in');
+  // Rows arrive one after another, each a beat behind the one above.
+  const arrive = (parts) => `<style>${css}</style>${enter(r1(0.1 + index * 0.09), parts.join(''))}`;
   const head = [
-    `<style>${css}</style>`,
     set(pad, titleY, `${NUMERALS[index] || index + 1}.`, { size: narrow ? 16 : 18.5, font: 'italic', fill: t.accent }),
     prefix ? set(left, titleY, prefix, { size: ownerSize, font: 'italic', fill: t.muted }) : '',
     set(left + prefixW, titleY, name, { size: nameSize, fill: t.text }),
@@ -337,7 +391,7 @@ function work(t, mode, item, index) {
       ...lines.map((line, i) => sys(left, 52 + i * 21, esc(line), { size: 14.5, fill: t.sub, family: KAI })),
       sys(left, 52 + lines.length * 21 + 1, esc(role.zh.replace('{n}', prs)), { size: 12.5, fill: t.muted, family: KAI }),
     ];
-    return svg(t, W, 52 + lines.length * 21 + 22, title, body.join(''));
+    return svg(t, W, 52 + lines.length * 21 + 22, title, arrive(body));
   }
   const roleW = 150;
   const body = [
@@ -347,7 +401,7 @@ function work(t, mode, item, index) {
     sys(W, 61, esc(role.zh.replace('{n}', prs)), { size: 14, fill: t.muted, family: KAI, anchor: 'end' }),
     sys(W, 83, esc(role.en.replace('{n}', prs)), { size: 13, fill: t.muted, italic: true, anchor: 'end' }),
   ];
-  return svg(t, W, 106, title, body.join(''));
+  return svg(t, W, 108, title, arrive(body));
 }
 
 // ---------- the past year as a sea ----------
@@ -422,24 +476,43 @@ function year(t, mode) {
     `<circle cx="${r1(note.x)}" cy="${r1(note.y)}" r="2.6" fill="${t.bg}" stroke="${t.accent}" stroke-width="1.4"/>` +
     sys(note.x + (note.onLeft ? -6 : 6), r1(note.textY), esc(note.text), { size: noteSize, fill: t.sub, family: KAI, anchor: note.onLeft ? 'end' : 'start' })).join('');
 
+  // Glints on the three highest crests, well apart from each other.
+  const crests = [];
+  for (let i = 2; i < n - 2; i++) {
+    const y = surface.y(i);
+    if (y < surface.y(i - 2) && y <= surface.y(i + 2) && y < base - height * 0.3) crests.push({ x: x(i), y });
+  }
+  const glints = [];
+  for (const c of crests.sort((a, b) => a.y - b.y)) {
+    if (glints.length < 3 && glints.every((g) => Math.abs(g.x - c.x) > (narrow ? 34 : 70))) glints.push(c);
+  }
+  // A fish that jumps, once in a while, out in the calm water.
+  const calm = Math.round(n * 0.3);
+  const fish = `<g transform="translate(${r1(x(calm))} ${r1(surface.y(calm))})"><g class="jp" fill="${t.accent}"><ellipse rx="3.4" ry="1.7"/><path d="M-3 0l-3 -2.2v4.4z"/></g></g>`;
+
   const css = motion(
     '@keyframes sy{0%,100%{transform:translateY(0)}50%{transform:translateY(3px)}}.sy{animation:sy 6s ease-in-out infinite}' +
-    '@keyframes pg{0%{transform:scale(1);opacity:.8}70%,100%{transform:scale(3);opacity:0}}.pg{transform-box:fill-box;transform-origin:center;animation:pg 2.6s ease-out infinite}',
-    '.sy,.pg');
+    '@keyframes pg{0%{transform:scale(1);opacity:.8}70%,100%{transform:scale(3);opacity:0}}.pg{transform-box:fill-box;transform-origin:center;animation:pg 2.6s ease-out infinite}' +
+    ENTER + twinkle(0) + breath('se', 0.7, 8) +
+    // the surface is drawn from the left; the water fills in behind it
+    '@keyframes dw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}.dw{animation:dw 2.6s .2s cubic-bezier(.4,.5,.3,1) both}' +
+    '@keyframes jp{0%,80%{opacity:0;transform:translate(0,3px) rotate(-55deg)}82%{opacity:1}86%{transform:translate(10px,-13px) rotate(0deg)}90%{opacity:1}91%,100%{opacity:0;transform:translate(20px,3px) rotate(55deg)}}.jp{animation:jp 21s ease-in-out infinite}',
+    '.sy,.pg,.in,.tw,.se,.dw,.jp');
   const [nowX, nowY] = surface.end.map(r1);
   const body = [
     `<style>${css}</style>`,
     `<defs><linearGradient id="sea" x1="0" y1="0" x2="0" y2="1">${accentStop(t, 0, 0.3)}${accentStop(t, 1, 0.03)}</linearGradient></defs>`,
-    `<path d="${surface.d}L${r1(pad + width)} ${base + 6}L${pad} ${base + 6}Z" fill="url(#sea)"/>`,
-    `<path class="sy" style="animation-delay:-2s;animation-duration:8s" d="${curve(7, 0.36, 2.1).d}" fill="none" stroke="${t.accent}" stroke-width="1" opacity="0.28"/>`,
-    `<path class="sy" d="${curve(5, 0.68, 1.1).d}" fill="none" stroke="${t.accent}" stroke-width="1" opacity="0.5"/>`,
-    `<path d="${surface.d}" fill="none" stroke="${t.accent}" stroke-width="1.7" stroke-linecap="round"/>`,
-    marks,
-    `<circle class="pg" cx="${nowX}" cy="${nowY}" r="3" fill="none" stroke="${t.accent}" stroke-width="1.2"/>`,
-    `<circle cx="${nowX}" cy="${nowY}" r="3" fill="${t.accent}"/>`,
-    sys(pad + 1, narrow ? 24 : 30, esc(fill(cfg.year.zh)), { size: narrow ? 15 : 17, fill: t.sub, family: KAI }),
-    sys(pad + 1, narrow ? 43 : 52, esc(fill(cfg.year.en)), { size: narrow ? 12 : 13, fill: t.muted, italic: true }),
-    months.filter((m, i) => i % monthGap === 0 && m.x < W - pad - 24).map((m) => sys(m.x, base + 30, m.name, { size: 12, fill: t.muted, italic: true })).join(''),
+    enter(1.3, `<path class="se" d="${surface.d}L${r1(pad + width)} ${base + 6}L${pad} ${base + 6}Z" fill="url(#sea)"/>`),
+    enter(1.7, `<path class="sy" style="animation-delay:-2s;animation-duration:8s" d="${curve(7, 0.36, 2.1).d}" fill="none" stroke="${t.accent}" stroke-width="1" opacity="0.28"/>` +
+      `<path class="sy" d="${curve(5, 0.68, 1.1).d}" fill="none" stroke="${t.accent}" stroke-width="1" opacity="0.5"/>`),
+    `<path class="dw" pathLength="1" d="${surface.d}" fill="none" stroke="${t.accent}" stroke-width="1.7" stroke-linecap="round" stroke-dasharray="1 1.2"/>`,
+    fish,
+    enter(2.2, marks + glints.map((g, i) => sparkle(t, r1(g.x), r1(g.y - 8), 3.4, i * 1.3)).join('')),
+    enter(2.7, `<circle class="pg" cx="${nowX}" cy="${nowY}" r="3" fill="none" stroke="${t.accent}" stroke-width="1.2"/>` +
+      `<circle cx="${nowX}" cy="${nowY}" r="3" fill="${t.accent}"/>`),
+    enter(0, sys(pad + 1, narrow ? 24 : 30, esc(fill(cfg.year.zh)), { size: narrow ? 15 : 17, fill: t.sub, family: KAI })),
+    enter(0.15, sys(pad + 1, narrow ? 43 : 52, esc(fill(cfg.year.en)), { size: narrow ? 12 : 13, fill: t.muted, italic: true })),
+    enter(2.4, months.filter((m, i) => i % monthGap === 0 && m.x < W - pad - 24).map((m) => sys(m.x, base + 30, m.name, { size: 12, fill: t.muted, italic: true })).join('')),
   ];
   return svg(t, W, base + 42, fill(cfg.year.en), body.join(''));
 }
@@ -469,13 +542,33 @@ function footer(t, mode) {
     signature.frames.map((frame, i) => `@keyframes f${i}{0%{opacity:0}${at(frame.at)},100%{opacity:1}}`).join('') +
     `.fr{animation-duration:${cycle}s;animation-timing-function:step-end;animation-iteration-count:infinite}` +
     `@keyframes fin{0%{opacity:0}${at(signature.end + 0.06)},100%{opacity:1}}.fin{animation:fin ${cycle}s step-end infinite}` +
-    `@keyframes fd{0%,93%{opacity:1}98%,100%{opacity:0}}.fd{animation:fd ${cycle}s linear infinite}`,
-    '.rp,.fr,.fin,.fd');
+    `@keyframes fd{0%,93%{opacity:1}98%,100%{opacity:0}}.fd{animation:fd ${cycle}s linear infinite}` +
+    // the seal comes down once the signing is done
+    `@keyframes sl{0%,${at(signature.end + 0.3)}{opacity:0;transform:scale(1.6)}${at(signature.end + 0.48)},93%{opacity:1;transform:scale(1)}98%,100%{opacity:0;transform:scale(1)}}` +
+    `.sl{transform-box:fill-box;transform-origin:center;animation:sl ${cycle}s cubic-bezier(.2,.9,.3,1) infinite}` +
+    '@keyframes bl{0%,100%{transform:scale(1)}50%{transform:scale(1.16)}}.bl{transform-box:fill-box;transform-origin:center;animation:bl 5.6s ease-in-out infinite}',
+    '.rp,.fr,.fin,.fd,.sl,.bl');
+  // Moss flowers, small as grains of rice, either side of the line that names them.
+  const quoteSize = narrow ? 16.5 : 18;
+  const quoteW = typeWidth(cfg.footer.quote, { size: quoteSize, font: 'kai', spacing: 2 });
+  const blossom = (x, y, r, delay) => `<g class="bl" style="animation-delay:${-delay}s">` +
+    [0, 1, 2, 3, 4].map((p) => `<circle cx="${r1(x + r * 0.62 * Math.sin((p * 2 * Math.PI) / 5))}" cy="${r1(y - r * 0.62 * Math.cos((p * 2 * Math.PI) / 5))}" r="${r1(r * 0.44)}" fill="${t.accent}" opacity="0.5"/>`).join('') +
+    `<circle cx="${r1(x)}" cy="${r1(y)}" r="${r1(r * 0.3)}" fill="#f2c14e"/></g>`;
+  const left = W / 2 - quoteW / 2, right = W / 2 + quoteW / 2;
+  const flowers = blossom(left - 16, quoteY - 7, 4.4, 0) + blossom(left - 27, quoteY - 1, 3, 1.8) + blossom(right + 12, quoteY - 5, 3.8, 3.1) + blossom(right + 22, quoteY - 12, 2.6, 4.2);
+  // A small vermilion seal beside the signature.
+  const sealSize = narrow ? 14 : 16, sealX = signX + signW + 4, sealY = signY + signH * 0.56;
+  const seal = cfg.footer.seal
+    ? `<g transform="rotate(-5 ${r1(sealX + sealSize / 2)} ${r1(sealY + sealSize / 2)})"><g class="sl"><rect x="${r1(sealX)}" y="${r1(sealY)}" width="${sealSize}" height="${sealSize}" rx="2.4" fill="#c4503c"/>` +
+      set(sealX + sealSize / 2, sealY + sealSize * 0.83, cfg.footer.seal, { size: sealSize * 0.8, font: 'kai', fill: t.bg, anchor: 'middle' }) + '</g></g>'
+    : '';
   const body = [
     `<style>${mark.css}${css}</style>`,
     mark.svg,
     ripples(t, W / 2, top + h + 5, [46, 26, 12]),
-    set(W / 2, quoteY, cfg.footer.quote, { size: narrow ? 16.5 : 18, font: 'kai', fill: t.sub, anchor: 'middle', spacing: 2 }),
+    flowers,
+    set(W / 2, quoteY, cfg.footer.quote, { size: quoteSize, font: 'kai', fill: t.sub, anchor: 'middle', spacing: 2 }),
+    seal,
     `<g class="fd" fill="${t.text}" fill-rule="evenodd" transform="translate(${r1(signX)} ${r1(signY)}) scale(${Math.round(k * 1e4) / 1e4})">` +
       signature.frames.map((frame, i) => `<path class="fr" style="animation-name:f${i}" d="${frame.d}"/>`).join('') +
       `<path class="fin" d="${signature.d}"/></g>`,
