@@ -7,6 +7,15 @@ const root = new URL('..', import.meta.url);
 const readJson = async (p) => JSON.parse(await readFile(new URL(p, root), 'utf8'));
 const cfg = await readJson('data/config.json');
 const stats = await readJson('data/stats.json');
+// The GitHub avatar as a data URI, if scripts/fetch.mjs has saved one.
+const avatar = await (async () => {
+  for (const [ext, type] of [['jpg', 'jpeg'], ['png', 'png']]) {
+    try {
+      return `data:image/${type};base64,${(await readFile(new URL(`data/avatar.${ext}`, root))).toString('base64')}`;
+    } catch { /* try the other format */ }
+  }
+  return null;
+})();
 const mascots = { whale: await readJson('data/mascots/whale.json'), girl: await readJson('data/mascots/girl.json') };
 
 const W = 900;
@@ -71,7 +80,7 @@ function waterline(t, x, y, w) {
     `<g clip-path="url(#span)"><path class="wl" d="${d}" fill="none" stroke="${t.accent}" stroke-width="1.2" opacity="0.5"/></g>`;
 }
 
-// The cover: name and tagline on the left; on the right the two mascots at the water's edge,
+// The cover: avatar, name and tagline on the left; on the right the two mascots at the water's edge,
 // under a sun by day and a moon by night. Below the horizon: the motto, then a sentence about the numbers.
 function hero(t, theme) {
   const horizon = 236;
@@ -95,11 +104,20 @@ function hero(t, theme) {
       `<path d="M556 57a19 19 0 1 0 0 34a22 22 0 0 1 0-34z" fill="${t.text}" opacity="0.9"/>` +
       [[392, 66, 2], [436, 30, 2], [470, 104, 2], [508, 44, 3], [604, 36, 2], [628, 112, 2], [672, 70, 3], [706, 28, 2], [588, 150, 2], [330, 24, 2], [650, 148, 2]]
         .map(([x, y, s], i) => `<rect class="st" style="animation-delay:${-i * 0.7}s" x="${x}" y="${y}" width="${s}" height="${s}" fill="${t.text}"/>`).join('') +
-      `<path class="sh" d="M500 14l-30 12" fill="none" stroke="${t.text}" stroke-width="1.5" stroke-linecap="round"/>`
+      `<path class="sh" d="M560 10l-30 12" fill="none" stroke="${t.text}" stroke-width="1.5" stroke-linecap="round"/>`
     : `<clipPath id="above"><rect x="0" y="0" width="${W}" height="${horizon}"/></clipPath>` +
       `<g clip-path="url(#above)"><circle class="ry" cx="${r1(sunX)}" cy="${horizon}" r="42" fill="none" stroke="${t.accent}" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="1 10" opacity="0.6"/></g>` +
       `<path d="M${r1(sunX - 30)} ${horizon}a30 30 0 0 1 60 0" fill="none" stroke="${t.accent}" stroke-width="1.5" opacity="0.65"/>` +
       cloud(404, 78, 4, 0) + cloud(606, 36, 3, 9);
+
+  // The avatar sits before the name as a round portrait, inside a thin ring and a slow ring of dots.
+  const nameX = avatar ? 94 : 0;
+  const portrait = avatar
+    ? `<clipPath id="face"><circle cx="42" cy="72" r="32"/></clipPath>` +
+      `<image href="${avatar}" x="10" y="40" width="64" height="64" clip-path="url(#face)" preserveAspectRatio="xMidYMid slice"/>` +
+      `<circle cx="42" cy="72" r="34.5" fill="none" stroke="${t.accent}" stroke-width="1.5" opacity="0.75"/>` +
+      `<circle class="ry" cx="42" cy="72" r="39.5" fill="none" stroke="${t.accent}" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="1 8" opacity="0.55"/>`
+    : '';
 
   const css = motion(
     RIPPLE +
@@ -114,9 +132,10 @@ function hero(t, theme) {
   const body = [
     `<style>${girl.css}${whale.css}${css}</style>`,
     sky,
-    text(-3, 98, `${esc(cfg.name)}<tspan fill="${t.accent}" font-style="normal">.</tspan>`, { size: 66, fill: t.text, italic: true, spacing: -1 }),
+    portrait,
+    text(nameX - 3, 98, `${esc(cfg.name)}<tspan fill="${t.accent}" font-style="normal">.</tspan>`, { size: 66, fill: t.text, italic: true, spacing: -1 }),
     // A pen stroke under the name that draws itself once.
-    `<path class="dr" pathLength="1" d="M3 116C54 109 106 121 158 114S232 109 270 115" fill="none" stroke="${t.accent}" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="1 1.2" opacity="0.7"/>`,
+    `<path class="dr" pathLength="1" transform="translate(${nameX} 0)" d="M3 116C54 109 106 121 158 114S232 109 270 115" fill="none" stroke="${t.accent}" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="1 1.2" opacity="0.7"/>`,
     text(1, 154, esc(cfg.taglineZh), { size: 22, fill: t.text, spacing: 2.5 }),
     text(1, 181, esc(cfg.taglineEn), { size: 15, fill: t.muted, italic: true }),
     girl.svg,

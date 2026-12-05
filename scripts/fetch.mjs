@@ -1,7 +1,7 @@
 // Refreshes data/stats.json from the GitHub API. Any step that fails keeps its previous value,
 // so a flaky API call never blanks out the profile.
 // Usage: GITHUB_TOKEN=... node scripts/fetch.mjs   (the token is optional but avoids rate limits)
-import { readFile, writeFile } from 'node:fs/promises';
+import { readFile, writeFile, rm } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 
 const root = new URL('..', import.meta.url);
@@ -31,6 +31,15 @@ const out = structuredClone(prev);
 
 const user = await step('user', () => api(`/users/${cfg.user}`));
 if (user) Object.assign(out, { followers: user.followers, publicRepos: user.public_repos, joined: user.created_at });
+
+// The avatar, small, for the cover. Saved as data/avatar.jpg or data/avatar.png, whichever GitHub serves.
+await step('avatar', async () => {
+  const r = await fetch(`https://github.com/${cfg.user}.png?size=192`, { headers: UA });
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  const ext = (r.headers.get('content-type') || '').includes('png') ? 'png' : 'jpg';
+  await writeFile(new URL(`data/avatar.${ext}`, root), Buffer.from(await r.arrayBuffer()));
+  await rm(new URL(`data/avatar.${ext === 'png' ? 'jpg' : 'png'}`, root), { force: true });
+});
 
 const owned = await step('repos', () => api(`/users/${cfg.user}/repos?per_page=100&type=owner`));
 if (owned) {

@@ -17,6 +17,6 @@
 
 <p>
   <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ccch1mneyyy/ccch1mneyyy/main/assets/label-year-dark.svg"><img src="https://raw.githubusercontent.com/ccch1mneyyy/ccch1mneyyy/main/assets/label-year-light.svg" alt="这一年 · the past year" width="100%"></picture>
-  <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ccch1mneyyy/ccch1mneyyy/main/assets/year-dark.svg"><img src="https://raw.githubusercontent.com/ccch1mneyyy/ccch1mneyyy/main/assets/year-light.svg" alt="9,678 contributions in all." width="100%"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ccch1mneyyy/ccch1mneyyy/main/assets/year-dark.svg"><img src="https://raw.githubusercontent.com/ccch1mneyyy/ccch1mneyyy/main/assets/year-light.svg" alt="9,684 contributions in all." width="100%"></picture>
   <a href="https://github.com/ccch1mneyyy/dsh-TUI"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ccch1mneyyy/ccch1mneyyy/main/assets/footer-dark.svg"><img src="https://raw.githubusercontent.com/ccch1mneyyy/ccch1mneyyy/main/assets/footer-light.svg" alt="苔花如米小，也学牡丹开。" width="100%"></picture></a>
 </p>
