@@ -11,7 +11,8 @@
     "render": "node scripts/render.mjs",
     "mascots": "node scripts/mascots.mjs",
     "glyphs": "node scripts/glyphs.mjs",
-    "build": "node scripts/glyphs.mjs && node scripts/fetch.mjs && node scripts/render.mjs"
+    "build": "node scripts/glyphs.mjs && node scripts/fetch.mjs && node scripts/render.mjs",
+    "pin": "node scripts/render.mjs --pin"
   },
   "devDependencies": {
     "opentype.js": "^1.3.4"

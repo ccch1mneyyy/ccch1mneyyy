@@ -45,14 +45,15 @@ jobs:
       - name: Render SVGs
         run: node scripts/render.mjs
 
+      # Two commits at most: the data and images, then the README re-pointed at that commit
+      # (it addresses the images by commit so that readers never get a cached older copy).
       - name: Commit changes
         run: |
-          git add data assets README.md
-          if git diff --cached --quiet; then
-            echo "Nothing changed."
-            exit 0
-          fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "chore: refresh profile"
+          git add data assets
+          git diff --cached --quiet || git commit -m "chore: refresh profile"
+          node scripts/render.mjs --pin
+          git add README.md
+          git diff --cached --quiet || git commit -m "chore: point the README at the new images"
           git push
