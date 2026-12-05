@@ -3,6 +3,7 @@
   "name": "Chimney",
   "taglineZh": "试图用 AI 做点东西 ~",
   "taglineEn": "Trying to build things with AI.",
+  "motto": { "text": "Ancora imparo.", "zh": "我仍在学习。", "by": "相传米开朗基罗晚年语" },
   "story": {
     "zh": "公开仓库 {repos} 个，一共 {stars} star；还有 {prs} 个 PR 合进了别人的项目。",
     "en": "{repos} public repos, {stars} stars; plus {prs} PRs merged into other people's projects."
