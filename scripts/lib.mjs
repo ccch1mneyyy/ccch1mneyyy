@@ -1,10 +1,11 @@
 // Shared helpers for the profile SVG renderer: themes, fonts, number and text formatting, pixel sprites.
+import { readFileSync } from 'node:fs';
 
 export const SANS = `-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',sans-serif`;
 // Display type: Georgia for Latin, a Song typeface for Chinese (Latin fonts come first so they win for Latin letters).
 export const SERIF = `Georgia,'Times New Roman','Songti SC',STSong,'Noto Serif CJK SC','Source Han Serif SC',SimSun,serif`;
 // Running Chinese text: a Kai (brush-script) face, which stays readable at small sizes.
-export const KAI = `Georgia,'Times New Roman','Kaiti SC',STKaiti,KaiTi,'AR PL UKai CN','Songti SC',serif`;
+export const KAI = `Georgia,'Times New Roman','LXGW WenKai','LXGW WenKai GB','Kaiti SC',STKaiti,KaiTi,'AR PL UKai CN','Songti SC',serif`;
 
 // Neutral greys that match GitHub's own page, plus a single accent. Backgrounds stay transparent.
 export const THEMES = {
@@ -116,4 +117,89 @@ export function sprite(palette, frames, { x = 0, y = 0, s = 1, id = 'sp' } = {})
   css += `@media (prefers-reduced-motion:reduce){.${id}{animation:none}}`;
   const svg = `<g transform="translate(${r1(x)} ${r1(y)}) scale(${Math.round(s * 1e3) / 1e3})" shape-rendering="crispEdges">${draw(base, (i, j) => !cleared[j][i])}${layers}</g>`;
   return { css, svg, w: w * s, h: h * s };
+}
+
+/** Breaks text into at most maxLines lines of at most maxW (by the approximate metrics above). */
+export function wrap(text, size, maxW, maxLines = 2) {
+  const tokens = text.match(/[⺀-鿿＀-￯　-〿]|[^ ⺀-鿿＀-￯　-〿]+| +/g) || [];
+  const closing = /^[，。；：、！？）》」]$/;
+  const lines = [];
+  let line = '';
+  for (const token of tokens) {
+    if (!line || closing.test(token) || measure((line + token).trimEnd(), size) <= maxW) { line += token; continue; }
+    lines.push(line.trim());
+    line = token.trim();
+  }
+  if (line.trim()) lines.push(line.trim());
+  if (lines.length <= maxLines) return lines;
+  return [...lines.slice(0, maxLines - 1), fit(lines.slice(maxLines - 1).join(''), size, maxW)];
+}
+
+// ---------- type set in the page's own fonts ----------
+// data/glyphs.json (kept current by scripts/glyphs.mjs) holds outlines for three fonts:
+// "latin" and "italic" are EB Garamond, "kai" is LXGW WenKai. A run set in a Latin font borrows
+// Chinese characters from the Kai font; a run set in Kai uses Kai for everything, Latin included.
+const FONTS = JSON.parse(readFileSync(new URL('../data/glyphs.json', import.meta.url), 'utf8'));
+const parsed = new Map();
+function glyph(font, ch) {
+  const key = font + ch;
+  if (!parsed.has(key)) {
+    const entry = FONTS[font]?.glyphs[ch];
+    parsed.set(key, entry ? {
+      advance: entry[0] / FONTS[font].upm,
+      scale: 1 / FONTS[font].upm,
+      commands: [...entry[1].matchAll(/([MLQCZ])([^MLQCZ]*)/g)].map(([, type, args]) => [type, ...(args ? args.split(' ').map(Number) : [])]),
+    } : null);
+  }
+  return parsed.get(key);
+}
+function resolve(str, font) {
+  const out = [];
+  for (const ch of str) {
+    const g = glyph(font, ch) || (font !== 'kai' ? glyph('kai', ch) : null);
+    if (!g) return null; // a character the cache lacks: the caller falls back to a system font
+    out.push(g);
+  }
+  return out;
+}
+
+/** Width of a run in the page's fonts, or by estimate when the cache lacks one of its characters. */
+export function typeWidth(str, { size, font = 'latin', spacing = 0 }) {
+  const glyphs = resolve(String(str), font);
+  if (!glyphs) return measure(str, size) + spacing * [...String(str)].length;
+  return glyphs.reduce((w, g) => w + g.advance * size + spacing, 0) - (glyphs.length ? spacing : 0);
+}
+
+const short = (v) => {
+  const s = String(Math.round(v * 10) / 10);
+  return s.startsWith('0.') ? s.slice(1) : s.startsWith('-0.') ? `-${s.slice(2)}` : s;
+};
+const pack = (values) => values.reduce((acc, v) => { const s = short(v); return acc + (acc && !s.startsWith('-') ? ' ' : '') + s; }, '');
+
+/**
+ * Outline of a run as path data, with x at the run's start, middle or end (anchor) and y on its
+ * baseline. Returns { d, width }, or null when the cache lacks one of its characters.
+ * Coordinates are relative and kept to one decimal, which is what keeps the files small.
+ */
+export function typePath(x, y, str, { size, font = 'latin', spacing = 0, anchor = 'start' }) {
+  const glyphs = resolve(String(str), font);
+  if (!glyphs) return null;
+  const width = glyphs.reduce((w, g) => w + g.advance * size + spacing, 0) - (glyphs.length ? spacing : 0);
+  let pen = anchor === 'end' ? x - width : anchor === 'middle' ? x - width / 2 : x;
+  const round = (v) => Math.round(v * 10) / 10;
+  let d = '', at = [0, 0], start = [0, 0];
+  for (const g of glyphs) {
+    const k = g.scale * size;
+    for (const [type, ...n] of g.commands) {
+      if (type === 'Z') { d += 'z'; at = start; continue; }
+      const pts = [];
+      for (let i = 0; i < n.length; i += 2) pts.push([round(pen + n[i] * k), round(y + n[i + 1] * k)]);
+      if (type === 'L' && pts[0][0] === at[0] && pts[0][1] === at[1]) continue; // nothing to draw at this size
+      d += type.toLowerCase() + pack(pts.flatMap(([px, py]) => [px - at[0], py - at[1]]));
+      at = pts.at(-1);
+      if (type === 'M') start = at;
+    }
+    pen += g.advance * size + spacing;
+  }
+  return { d, width };
 }

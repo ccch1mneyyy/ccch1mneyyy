@@ -1,12 +1,21 @@
-// Renders assets/*.svg (light and dark) and README.md from data/config.json, data/stats.json and data/mascots/.
-// Usage: node scripts/render.mjs
+// Renders assets/*.svg and README.md from data/config.json, data/stats.json, data/mascots/,
+// data/glyphs.json and data/signature.json.
+//
+// Every piece of the page is drawn three times: wide for light and for dark pages, and one narrow
+// version for phones that follows the reader's light/dark setting by itself. (GitHub rewrites
+// theme-based <source> rules in a way that drops a width condition, so width and theme can't be
+// combined in the README; see `pic` at the bottom.)
+//
+// Usage: node scripts/render.mjs      (PROFILE_NOW=2026-07-01T20:00:00Z to preview another moment)
 import { readFile, writeFile, mkdir, rm } from 'node:fs/promises';
-import { SERIF, KAI, THEMES, STAR, esc, r1, compact, thousands, measure, fit, trim, sprite } from './lib.mjs';
+import { SERIF, KAI, THEMES, STAR, esc, r1, compact, thousands, measure, fit, wrap, trim, sprite, typePath, typeWidth } from './lib.mjs';
 
 const root = new URL('..', import.meta.url);
 const readJson = async (p) => JSON.parse(await readFile(new URL(p, root), 'utf8'));
 const cfg = await readJson('data/config.json');
 const stats = await readJson('data/stats.json');
+const signature = await readJson('data/signature.json');
+const mascots = { whale: await readJson('data/mascots/whale.json'), girl: await readJson('data/mascots/girl.json') };
 // The GitHub avatar as a data URI, if scripts/fetch.mjs has saved one.
 const avatar = await (async () => {
   for (const [ext, type] of [['jpg', 'jpeg'], ['png', 'png']]) {
@@ -16,15 +25,25 @@ const avatar = await (async () => {
   }
   return null;
 })();
-const mascots = { whale: await readJson('data/mascots/whale.json'), girl: await readJson('data/mascots/girl.json') };
 
-const W = 900;
 const slug = (full) => full.split('/')[1].toLowerCase().replace(/[^a-z0-9_.-]/g, '-');
 const isMine = (repo) => repo.split('/')[0].toLowerCase() === cfg.user.toLowerCase();
-const loop = (who) => trim(cfg.mascots[who].play.flatMap((key) => mascots[who].animations[key]));
+
+// ---------- the moment being drawn ----------
+// The page is re-rendered a few times a day, so it can follow the real sky: the moon's phase,
+// the season, and whether it is the small hours where the author lives.
+const DAY = 864e5;
+const NOW = process.env.PROFILE_NOW ? new Date(process.env.PROFILE_NOW) : new Date();
+const here = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: cfg.timezone || 'UTC', hour12: false, year: 'numeric', month: 'numeric', hour: 'numeric' })
+  .formatToParts(NOW).map((part) => [part.type, Number(part.value)]));
+const asleep = here.hour % 24 < 7;
+const season = ['winter', 'winter', 'spring', 'spring', 'spring', 'summer', 'summer', 'summer', 'autumn', 'autumn', 'autumn', 'winter'][here.month - 1];
+// 0 = new moon, 0.5 = full; counted from the new moon of 6 January 2000.
+const moonPhase = ((((NOW - Date.UTC(2000, 0, 6, 18, 14)) / DAY / 29.530588853) % 1) + 1) % 1;
+
+const loop = (who) => trim((asleep && cfg.mascots[who].night?.length ? cfg.mascots[who].night : cfg.mascots[who].play).flatMap((key) => mascots[who].animations[key]));
 
 // Daily contribution counts from the day the account was created (at most the last year).
-const DAY = 864e5;
 const utc = (day) => Date.parse(`${day.slice(0, 10)}T00:00:00Z`);
 const calendar = (() => {
   const { start, counts } = stats.contributions;
@@ -33,20 +52,48 @@ const calendar = (() => {
 })();
 const dateText = (ms, options) => new Date(ms).toLocaleString('en-US', { timeZone: 'UTC', ...options });
 
-// Sentences in the config may mention {repos}, {stars}, {followers}, {prs} and {contributions}.
+// Sentences in the config may mention {repos}, {stars}, {followers}, {prs}, {contributions} and {year}.
 const numbers = {
   repos: thousands(stats.publicRepos), stars: compact(stats.ownStars), followers: thousands(stats.followers),
-  prs: thousands(stats.mergedPRs), contributions: thousands(calendar.days.reduce((sum, v) => sum + v, 0)),
+  prs: thousands(stats.mergedPRs), contributions: thousands(calendar.days.reduce((sum, v) => sum + v, 0)), year: here.year,
 };
 const fill = (sentence) => sentence.replace(/\{(\w+)\}/g, (all, key) => numbers[key] ?? all);
 
-const svg = (h, title, body) =>
-  `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${h}" viewBox="0 0 ${W} ${h}" role="img" aria-label="${esc(title)}" font-family="${SERIF}"><title>${esc(title)}</title>${body}</svg>\n`;
+// What I'm on lately: the line written in the config, or else the repo pushed to most recently.
+const lately = (() => {
+  if (cfg.now.zh || cfg.now.en) return { zh: cfg.now.zh, en: cfg.now.en };
+  const repo = stats.latest?.repo?.split('/')[1];
+  return repo ? { zh: cfg.now.autoZh.replace('{repo}', repo), en: cfg.now.autoEn.replace('{repo}', repo) } : { zh: '', en: '' };
+})();
 
-function text(x, y, str, { size, fill: color, weight, anchor, spacing, italic, family } = {}) {
+// ---------- themes ----------
+// Wide pieces carry their colours literally. The narrow piece refers to paint servers whose colour
+// a media query switches, so one file serves both light and dark; it also paints its own background,
+// which keeps it readable if GitHub's theme and the system's disagree.
+const PAGE = { light: '#ffffff', dark: '#0d1117' };
+const PAINTS = ['text', 'sub', 'muted', 'line', 'accent', 'bg'];
+const ADAPTIVE = { ...Object.fromEntries(PAINTS.map((key) => [key, `url(#p-${key})`])), adaptive: true };
+const modes = { light: { ...THEMES.light, bg: PAGE.light }, dark: { ...THEMES.dark, bg: PAGE.dark }, narrow: ADAPTIVE };
+const adaptiveDefs = () => {
+  const rule = (theme) => PAINTS.map((key) => `.s-${key}{stop-color:${modes[theme][key]}}`).join('');
+  return '<defs>' + PAINTS.map((key) => `<linearGradient id="p-${key}" gradientUnits="userSpaceOnUse" x1="0" x2="1"><stop class="s-${key}"/></linearGradient>`).join('') + '</defs>' +
+    `<style>${rule('light')}.night{display:none}@media (prefers-color-scheme:dark){${rule('dark')}.day{display:none}.night{display:inline}}</style>`;
+};
+// Something that differs by day and by night: drawn once in a themed file, both ways in an adaptive one.
+const dayNight = (mode, day, night) => (mode === 'narrow' ? `<g class="day">${day}</g><g class="night">${night}</g>` : mode === 'dark' ? night : day);
+// A gradient stop in the accent colour (a paint server can't be a stop colour, so adaptive files use the class).
+const accentStop = (t, offset, opacity) => `<stop offset="${offset}" ${t.adaptive ? 'class="s-accent"' : `stop-color="${t.accent}"`} stop-opacity="${opacity}"/>`;
+
+const svg = (t, w, h, title, body) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(title)}" font-family="${SERIF}"><title>${esc(title)}</title>` +
+  (t.adaptive ? `${adaptiveDefs()}<rect width="${w}" height="${h}" fill="${t.bg}"/>` : '') + `${body}</svg>\n`;
+
+// ---------- text ----------
+// `sys` is ordinary text in whatever fonts the reader has; `set` draws the run as outlines in the
+// page's own fonts ('latin', 'italic' or 'kai') and falls back to `sys` if a character is missing.
+function sys(x, y, str, { size, fill: color, anchor, spacing, italic, family } = {}) {
   const attrs = [
     `x="${r1(x)}" y="${y}" font-size="${size}" fill="${color}"`,
-    weight ? `font-weight="${weight}"` : '',
     italic ? 'font-style="italic"' : '',
     family ? `font-family="${family}"` : '',
     anchor ? `text-anchor="${anchor}"` : '',
@@ -54,7 +101,13 @@ function text(x, y, str, { size, fill: color, weight, anchor, spacing, italic, f
   ].filter(Boolean).join(' ');
   return `<text ${attrs}>${str}</text>`;
 }
-const hairline = (x, y, w, t) => `<rect x="${r1(x)}" y="${y}" width="${r1(w)}" height="1" fill="${t.line}"/>`;
+function set(x, y, str, { size, font = 'latin', fill: color, spacing = 0, anchor = 'start', opacity } = {}) {
+  const outline = typePath(x, y, str, { size, font, spacing, anchor });
+  if (!outline) return sys(x, y, esc(str), { size, fill: color, anchor, spacing, italic: font === 'italic', family: font === 'kai' ? KAI : undefined });
+  return `<path fill="${color}"${opacity ? ` opacity="${opacity}"` : ''} d="${outline.d}"/>`;
+}
+const hairline = (t, x, y, w) => `<rect x="${r1(x)}" y="${y}" width="${r1(w)}" height="1" fill="${t.line}"/>`;
+const starIcon = (t, x, y, size, attrs = '') => `<path ${attrs} transform="translate(${r1(x)} ${r1(y)}) scale(${r1(size / 16 * 100) / 100})" fill="${t.accent}" d="${STAR}"/>`;
 
 // ---------- small moving parts, shared by several pieces ----------
 // Every animation is a CSS class; `motion` wraps a piece's rules and switches them off for reduced motion.
@@ -80,135 +133,232 @@ function waterline(t, x, y, w) {
     `<g clip-path="url(#span)"><path class="wl" d="${d}" fill="none" stroke="${t.accent}" stroke-width="1.2" opacity="0.5"/></g>`;
 }
 
-// The cover: avatar, name and tagline on the left; on the right the two mascots at the water's edge,
-// under a sun by day and a moon by night. Below the horizon: the motto, then a sentence about the numbers.
-function hero(t, theme) {
-  const horizon = 236;
+// The moon at tonight's phase: a faint disc, the lit part over it, and a slow halo.
+function moon(t, cx, cy, radius) {
+  const c = Math.cos(2 * Math.PI * moonPhase), waxing = moonPhase < 0.5;
+  // The lit limb is on the right while waxing; the terminator is half an ellipse that bulges
+  // toward the limb for a crescent and away from it for a gibbous moon.
+  const limb = waxing ? 1 : 0, terminator = (c > 0) === waxing ? 0 : 1;
+  const lit = `M${cx} ${cy - radius}A${radius} ${radius} 0 0 ${limb} ${cx} ${cy + radius}A${r1(Math.max(0.1, Math.abs(c) * radius))} ${radius} 0 0 ${terminator} ${cx} ${cy - radius}Z`;
+  return `<circle class="ha" cx="${cx}" cy="${cy}" r="${r1(radius * 1.65)}" fill="none" stroke="${t.text}" stroke-width="1"/>` +
+    `<circle cx="${cx}" cy="${cy}" r="${radius}" fill="${t.text}" opacity="0.1"/>` +
+    `<path d="${lit}" fill="${t.text}" opacity="0.92"/>`;
+}
+
+// What falls through the sky this season: snow, petals or leaves; on summer nights, fireflies.
+// `night` picks the colours that show on a dark page.
+function weather(t, night, { x0, x1, y0, y1, count }) {
+  // A small fixed pseudo-random sequence, so the scatter is the same on every render.
+  let seed = 7;
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const shape = {
+    winter: () => `<rect width="2.6" height="2.6" fill="${night ? t.text : t.accent}" opacity="${night ? 0.85 : 0.5}"/>`,
+    spring: () => `<ellipse rx="3.2" ry="1.9" transform="rotate(${Math.round(random() * 180)})" fill="#f3a9c4" opacity="0.85"/>`,
+    autumn: () => `<path d="M0 -4Q3.4 -1 0 4Q-3.4 -1 0 -4Z" transform="rotate(${Math.round(random() * 180)})" fill="#e2994d" opacity="0.85"/>`,
+    summer: () => (night ? '<circle r="1.7" fill="#ffd76a"/>' : ''),
+  }[season];
+  let out = '';
+  for (let i = 0; i < count; i++) {
+    const x = Math.round(x0 + random() * (x1 - x0));
+    const one = shape();
+    if (!one) continue;
+    out += season === 'summer'
+      ? `<g transform="translate(${x} ${Math.round(y0 + 0.45 * (y1 - y0) + random() * 0.5 * (y1 - y0))})"><g class="tw" style="animation-delay:${-r1(random() * 4)}s"><g class="sway" style="animation-delay:${-r1(random() * 6)}s">${one}</g></g></g>`
+      : `<g transform="translate(${x} ${y0})"><g class="fall" style="animation-duration:${r1(10 + random() * 9)}s;animation-delay:${-r1(random() * 18)}s"><g class="sway" style="animation-delay:${-r1(random() * 6)}s">${one}</g></g></g>`;
+  }
+  return out;
+}
+const weatherCss = (fall) =>
+  `@keyframes fall{0%{transform:translateY(-12px);opacity:0}7%{opacity:1}86%{opacity:1}100%{transform:translateY(${fall}px);opacity:0}}.fall{animation:fall 14s linear infinite}` +
+  '@keyframes sway{0%,100%{transform:translateX(-7px)}50%{transform:translateX(7px)}}.sway{animation:sway 5s ease-in-out infinite}';
+
+// ---------- the cover ----------
+// Avatar, name and tagline on the left; on the right the two mascots at the water's edge, under a
+// sun by day and the moon by night. Below the horizon: the motto, what I'm on lately, and the stars.
+function hero(t, mode) {
+  const narrow = mode === 'narrow';
+  const g = narrow
+    ? { w: 420, pad: 10, face: [34, 42, 22], name: [68, 58, 54], zh: [96, 18.5, 1], en: [119, 14.5], horizon: 276, girl: 132, whale: 2.25, gap: 8, moon: [84, 178, 15], sunR: 24,
+        stars: [[20, 142, 2], [150, 214, 3], [196, 138, 2], [236, 184, 2], [262, 152, 2], [30, 238, 2], [176, 248, 2], [128, 160, 2]], clouds: [[146, 148, 3], [22, 208, 2.5]], shoot: [250, 138, -90, 36],
+        sky: { x0: 0, x1: 420, y0: 128, count: 9 }, girlRipples: [104, 62], whaleRipples: [56, 30], sunRipples: [34, 18] }
+    : { w: 900, pad: 0, face: [42, 72, 32], name: [94, 98, 78], zh: [154, 23, 2], en: [181, 17], horizon: 236, girl: 172, whale: 3, gap: 14, moon: [548, 74, 19], sunR: 30,
+        stars: [[392, 66, 2], [436, 30, 2], [470, 104, 2], [508, 44, 3], [604, 36, 2], [628, 112, 2], [672, 70, 3], [706, 28, 2], [588, 150, 2], [330, 24, 2], [650, 148, 2]], clouds: [[404, 78, 4], [606, 36, 3]], shoot: [560, 10, -120, 48],
+        sky: { x0: 310, x1: 900, y0: 0, count: 13 }, girlRipples: [150, 104, 62, 28], whaleRipples: [84, 56, 34, 16], sunRipples: [44, 24] };
+  const { w: W, pad, horizon } = g;
 
   const girlFrames = loop('girl'), whaleFrames = loop('whale');
-  const girlH = 172, gs = girlH / girlFrames[0].rows.length, ws = 3;
+  const gs = g.girl / girlFrames[0].rows.length, ws = g.whale;
   const girlW = girlFrames[0].rows[0].length * gs, whaleW = whaleFrames[0].rows[0].length * ws;
-  const girlX = W - 4 - girlW, whaleX = girlX - 14 - whaleW;
-  const girl = sprite(mascots.girl.palette, girlFrames, { x: girlX, y: horizon - girlH, s: gs, id: 'g' });
+  const girlX = W - pad - 4 - girlW, whaleX = girlX - g.gap - whaleW;
+  const girl = sprite(mascots.girl.palette, girlFrames, { x: girlX, y: horizon - g.girl, s: gs, id: 'g' });
   const whale = sprite(mascots.whale.palette, whaleFrames, { x: whaleX, y: horizon - whaleFrames[0].rows.length * ws, s: ws, id: 'w' });
 
   // By day: the sun half-risen with a slow ring of rays, and two clouds drifting.
-  // By night: a crescent with a faint halo, stars, and now and then a shooting star.
-  const night = theme === 'dark';
-  const sunX = whaleX - 96;
-  const cloud = (x, y, s, delay) =>
+  // By night: the moon at its real phase, stars, and now and then a shooting star.
+  const sunX = narrow ? pad + 76 : whaleX - 96;
+  const cloud = ([x, y, s], delay) =>
     `<g class="cl" style="animation-delay:${-delay}s" fill="${t.accent}" opacity="0.16">` +
     [[3, 0, 4], [1, 1, 8], [0, 2, 11]].map(([cx, cy, cw]) => `<rect x="${x + cx * s}" y="${y + cy * s}" width="${cw * s}" height="${s}"/>`).join('') + '</g>';
-  const sky = night
-    ? `<circle class="ha" cx="548" cy="74" r="31" fill="none" stroke="${t.text}" stroke-width="1"/>` +
-      `<path d="M556 57a19 19 0 1 0 0 34a22 22 0 0 1 0-34z" fill="${t.text}" opacity="0.9"/>` +
-      [[392, 66, 2], [436, 30, 2], [470, 104, 2], [508, 44, 3], [604, 36, 2], [628, 112, 2], [672, 70, 3], [706, 28, 2], [588, 150, 2], [330, 24, 2], [650, 148, 2]]
-        .map(([x, y, s], i) => `<rect class="st" style="animation-delay:${-i * 0.7}s" x="${x}" y="${y}" width="${s}" height="${s}" fill="${t.text}"/>`).join('') +
-      `<path class="sh" d="M560 10l-30 12" fill="none" stroke="${t.text}" stroke-width="1.5" stroke-linecap="round"/>`
-    : `<clipPath id="above"><rect x="0" y="0" width="${W}" height="${horizon}"/></clipPath>` +
-      `<g clip-path="url(#above)"><circle class="ry" cx="${r1(sunX)}" cy="${horizon}" r="42" fill="none" stroke="${t.accent}" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="1 10" opacity="0.6"/></g>` +
-      `<path d="M${r1(sunX - 30)} ${horizon}a30 30 0 0 1 60 0" fill="none" stroke="${t.accent}" stroke-width="1.5" opacity="0.65"/>` +
-      cloud(404, 78, 4, 0) + cloud(606, 36, 3, 9);
+  const day =
+    `<g clip-path="url(#above)"><circle class="ry" cx="${r1(sunX)}" cy="${horizon}" r="${g.sunR + 12}" fill="none" stroke="${t.accent}" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="1 10" opacity="0.6"/></g>` +
+    `<path d="M${r1(sunX - g.sunR)} ${horizon}a${g.sunR} ${g.sunR} 0 0 1 ${g.sunR * 2} 0" fill="none" stroke="${t.accent}" stroke-width="1.5" opacity="0.65"/>` +
+    g.clouds.map((c, i) => cloud(c, i * 9)).join('');
+  const night =
+    moon(t, ...g.moon) +
+    g.stars.map(([x, y, s], i) => `<rect class="st" style="animation-delay:${-i * 0.7}s" x="${x}" y="${y}" width="${s}" height="${s}" fill="${t.text}"/>`).join('') +
+    `<path class="sh" d="M${g.shoot[0]} ${g.shoot[1]}l-30 12" fill="none" stroke="${t.text}" stroke-width="1.5" stroke-linecap="round"/>`;
+  const sky = { ...g.sky, y1: horizon };
 
   // The avatar sits before the name as a round portrait, inside a thin ring and a slow ring of dots.
-  const nameX = avatar ? 94 : 0;
+  const [faceX, faceY, faceR] = g.face;
   const portrait = avatar
-    ? `<clipPath id="face"><circle cx="42" cy="72" r="32"/></clipPath>` +
-      `<image href="${avatar}" x="10" y="40" width="64" height="64" clip-path="url(#face)" preserveAspectRatio="xMidYMid slice"/>` +
-      `<circle cx="42" cy="72" r="34.5" fill="none" stroke="${t.accent}" stroke-width="1.5" opacity="0.75"/>` +
-      `<circle class="ry" cx="42" cy="72" r="39.5" fill="none" stroke="${t.accent}" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="1 8" opacity="0.55"/>`
+    ? `<clipPath id="face"><circle cx="${faceX}" cy="${faceY}" r="${faceR}"/></clipPath>` +
+      `<image href="${avatar}" x="${faceX - faceR}" y="${faceY - faceR}" width="${faceR * 2}" height="${faceR * 2}" clip-path="url(#face)" preserveAspectRatio="xMidYMid slice"/>` +
+      `<circle cx="${faceX}" cy="${faceY}" r="${faceR + 2.5}" fill="none" stroke="${t.accent}" stroke-width="1.5" opacity="0.75"/>` +
+      `<circle class="ry" cx="${faceX}" cy="${faceY}" r="${faceR + 7.5}" fill="none" stroke="${t.accent}" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="1 8" opacity="0.55"/>`
     : '';
+  const [nameX0, nameY, nameSize] = g.name;
+  const nameX = avatar ? nameX0 : pad;
+  const nameW = typeWidth(cfg.name, { size: nameSize, font: 'italic' });
 
   const css = motion(
-    RIPPLE +
+    RIPPLE + twinkle(0.25) + weatherCss(horizon - sky.y0 + 12) +
     '@keyframes st{0%,100%{opacity:.2}50%{opacity:.95}}.st{animation:st 4.2s ease-in-out infinite}' +
     '@keyframes ha{0%,100%{opacity:.05}50%{opacity:.22}}.ha{animation:ha 6s ease-in-out infinite}' +
-    '@keyframes sh{0%{opacity:0;transform:translate(0,0)}2%{opacity:1}9%,100%{opacity:0;transform:translate(-120px,48px)}}.sh{opacity:0;animation:sh 11s ease-in 3s infinite}' +
+    `@keyframes sh{0%{opacity:0;transform:translate(0,0)}2%{opacity:1}9%,100%{opacity:0;transform:translate(${g.shoot[2]}px,${g.shoot[3]}px)}}.sh{opacity:0;animation:sh 11s ease-in 3s infinite}` +
     '@keyframes ry{to{transform:rotate(360deg)}}.ry{transform-box:fill-box;transform-origin:center;animation:ry 80s linear infinite}' +
     '@keyframes cl{0%,100%{transform:translateX(0)}50%{transform:translateX(44px)}}.cl{animation:cl 28s ease-in-out infinite}' +
     '@keyframes dr{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}.dr{animation:dr 1.6s .3s ease-out both}',
-    '.rp,.st,.ha,.sh,.ry,.cl,.dr');
+    '.rp,.tw,.fall,.sway,.st,.ha,.sh,.ry,.cl,.dr');
+
+  // Below the horizon.
+  const mottoSize = narrow ? 23 : 27;
+  const mottoY = horizon + (narrow ? 48 : 50);
+  const mottoW = typeWidth(cfg.motto.text, { size: mottoSize, font: 'italic' });
+  const starCount = thousands(stats.ownStars);
+  const below = narrow
+    ? [
+      starIcon(t, pad, mottoY + 22, 17, 'class="tw"'),
+      set(pad + 24, mottoY + 37, starCount, { size: 24, fill: t.text }),
+      sys(pad + 32 + typeWidth(starCount, { size: 24 }), mottoY + 37, esc(cfg.stars.caption), { size: 12.5, fill: t.muted, italic: true }),
+      lately.zh ? sys(pad, mottoY + 66, esc(lately.zh), { size: 14, fill: t.muted, family: KAI }) : '',
+      lately.en ? sys(pad, mottoY + 85, esc(lately.en), { size: 12, fill: t.muted, italic: true }) : '',
+    ]
+    : [
+      lately.zh ? sys(1, horizon + 82, esc(lately.zh), { size: 14.5, fill: t.muted, family: KAI }) : '',
+      lately.en ? sys(1, horizon + 102, esc(lately.en), { size: 12.5, fill: t.muted, italic: true }) : '',
+      set(W - 30, horizon + 96, starCount, { size: 36, fill: t.text, anchor: 'end' }),
+      starIcon(t, W - 23, horizon + 71, 22, 'class="tw"'),
+      sys(W, horizon + 117, esc(cfg.stars.caption), { size: 12.5, fill: t.muted, italic: true, anchor: 'end' }),
+    ];
 
   const body = [
     `<style>${girl.css}${whale.css}${css}</style>`,
-    sky,
+    `<clipPath id="above"><rect x="0" y="0" width="${W}" height="${horizon}"/></clipPath>`,
+    dayNight(mode, day, night),
     portrait,
-    text(nameX - 3, 98, `${esc(cfg.name)}<tspan fill="${t.accent}" font-style="normal">.</tspan>`, { size: 66, fill: t.text, italic: true, spacing: -1 }),
+    set(nameX, nameY, cfg.name, { size: nameSize, font: 'italic', fill: t.text }),
+    set(nameX + nameW + 1, nameY, '.', { size: nameSize, fill: t.accent }),
     // A pen stroke under the name that draws itself once.
-    `<path class="dr" pathLength="1" transform="translate(${nameX} 0)" d="M3 116C54 109 106 121 158 114S232 109 270 115" fill="none" stroke="${t.accent}" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="1 1.2" opacity="0.7"/>`,
-    text(1, 154, esc(cfg.taglineZh), { size: 22, fill: t.text, spacing: 2.5 }),
-    text(1, 181, esc(cfg.taglineEn), { size: 15, fill: t.muted, italic: true }),
+    `<path class="dr" pathLength="1" d="M${nameX} ${nameY + 17}c${r1(nameW * 0.19)} -7 ${r1(nameW * 0.38)} 5 ${r1(nameW * 0.58)} -2s${r1(nameW * 0.28)} -5 ${r1(nameW * 0.44)} 1" fill="none" stroke="${t.accent}" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="1 1.2" opacity="0.7"/>`,
+    set(pad + 1, g.zh[0], cfg.taglineZh, { size: g.zh[1], font: 'kai', fill: t.text, spacing: g.zh[2] }),
+    set(pad + 1, g.en[0], cfg.taglineEn, { size: g.en[1], font: 'italic', fill: t.muted }),
     girl.svg,
     whale.svg,
-    hairline(0, horizon, W, t),
-    ripples(t, whaleX + whaleW / 2, horizon + 9, [84, 56, 34, 16]),
-    ripples(t, girlX + girlW / 2, horizon + 9, [150, 104, 62, 28]),
-    night ? '' : ripples(t, sunX, horizon + 9, [44, 24]),
-    text(0, horizon + 50, [
-      `<tspan font-style="italic">${esc(cfg.motto.text)}</tspan>`,
-      cfg.motto.zh ? `<tspan dx="16" font-size="17" fill="${t.sub}" font-family="${KAI}">${esc(cfg.motto.zh)}</tspan>` : '',
-    ].join(''), { size: 25, fill: t.text }),
-    text(1, horizon + 82, esc(fill(cfg.story.zh)), { size: 14.5, fill: t.muted, family: KAI }),
-    text(1, horizon + 102, esc(fill(cfg.story.en)), { size: 12.5, fill: t.muted, italic: true }),
+    `<g clip-path="url(#above)">${dayNight(mode, weather(t, false, sky), weather(t, true, sky))}</g>`,
+    hairline(t, pad, horizon, W - pad * 2),
+    ripples(t, whaleX + whaleW / 2, horizon + 9, g.whaleRipples),
+    ripples(t, girlX + girlW / 2, horizon + 9, g.girlRipples),
+    dayNight(mode, ripples(t, sunX, horizon + 9, g.sunRipples), ''),
+    set(pad, mottoY, cfg.motto.text, { size: mottoSize, font: 'italic', fill: t.text }),
+    cfg.motto.zh ? set(pad + mottoW + 14, mottoY, cfg.motto.zh, { size: narrow ? 16 : 18, font: 'kai', fill: t.sub }) : '',
+    ...below,
   ];
-  return svg(horizon + 116, `${cfg.name} — ${cfg.taglineZh} ${cfg.motto.text} ${fill(cfg.story.zh)}`, body.join(''));
+  return svg(t, W, horizon + (narrow ? 148 : 130), `${cfg.name} — ${cfg.taglineZh} ${cfg.motto.text} ${starCount} ${cfg.stars.caption}`, body.join(''));
 }
 
-// Section title in two voices; a waterline runs off to the right and ends in a sparkle.
-function label(t, zh, en) {
-  const enX = measure(zh, 20) + zh.length * 6 + 8;
-  const lineX = enX + measure(en, 14) + 18;
+// ---------- section title ----------
+// In two voices; a waterline runs off to the right and ends in a sparkle.
+function label(t, mode, zh, en) {
+  const narrow = mode === 'narrow';
+  const W = narrow ? 420 : 900, pad = narrow ? 10 : 0;
+  const zhSize = narrow ? 18.5 : 21, spacing = narrow ? 4 : 6;
+  const enX = pad + typeWidth(zh, { size: zhSize, font: 'kai', spacing }) + 14;
+  const lineX = enX + typeWidth(en, { size: narrow ? 14.5 : 16, font: 'italic' }) + 16;
+  const y = narrow ? 36 : 42;
   const body = [
     `<style>${motion(WATER + twinkle(0.25), '.wl,.tw')}</style>`,
-    text(0, 42, esc(zh), { size: 20, fill: t.text, spacing: 6 }),
-    text(enX, 42, esc(en), { size: 14, fill: t.muted, italic: true }),
-    waterline(t, lineX, 36, W - 22 - lineX),
-    sparkle(t, W - 8, 36, 7),
+    set(pad, y, zh, { size: zhSize, font: 'kai', fill: t.text, spacing }),
+    set(enX, y, en, { size: narrow ? 14.5 : 16, font: 'italic', fill: t.muted }),
+    waterline(t, lineX, y - 6, W - pad - 22 - lineX),
+    sparkle(t, W - pad - 8, y - 6, narrow ? 6 : 7),
   ];
-  return svg(64, `${zh} · ${en}`, body.join(''));
+  return svg(t, W, narrow ? 54 : 64, `${zh} · ${en}`, body.join(''));
 }
 
-// One entry of the list of works, set like a table of contents: numeral, title, a dotted leader
-// whose dots drift toward the star count; then the description in Chinese and in English,
-// with my part in it on the right.
+// ---------- one entry of the list of works ----------
+// Set like a table of contents: numeral, title, a dotted leader whose dots drift toward the star
+// count; then the description (Chinese and English when wide, Chinese alone when narrow) and my part in it.
 const NUMERALS = ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix', 'x'];
-function work(t, item, index) {
+function work(t, mode, item, index) {
+  const narrow = mode === 'narrow';
+  const W = narrow ? 420 : 900, pad = narrow ? 10 : 0;
   const [owner, name] = item.repo.split('/');
   const mine = isMine(item.repo);
   const info = stats.repos?.[item.repo] || {};
   const prs = stats.prs?.[item.repo] ?? 0;
   const role = cfg.roles[mine ? 'author' : 'contributor'];
-  const left = 46;
-  const title = mine ? esc(name) : `<tspan fill="${t.muted}" font-size="17" font-style="italic">${esc(owner)} / </tspan>${esc(name)}`;
-  const titleW = measure(name, 23) + (mine ? 0 : measure(`${owner} / `, 17) * 0.86); // the italic owner runs narrower
+  const left = pad + (narrow ? 28 : 46), titleY = narrow ? 28 : 32;
+  const nameSize = narrow ? 21 : 24, ownerSize = narrow ? 14.5 : 17.5, starSize = narrow ? 15.5 : 17;
+  const prefix = mine ? '' : `${owner} / `;
+  const prefixW = prefix ? typeWidth(prefix, { size: ownerSize, font: 'italic' }) : 0;
   const stars = info.stars === undefined ? '' : compact(info.stars);
-  const leaderFrom = left + titleW + 16, leaderTo = W - 24 - measure(stars, 16) - 14;
-  const roleW = 150;
+  const starsRight = W - pad - (narrow ? 19 : 24);
+  const leaderFrom = left + prefixW + typeWidth(name, { size: nameSize }) + 14;
+  const leaderTo = starsRight - typeWidth(stars, { size: starSize }) - 12;
   const css = motion('@keyframes ld{to{stroke-dashoffset:-8.1}}.ld{animation:ld 2.6s linear infinite}' + twinkle(0.45), '.ld,.tw');
-  const body = [
+  const head = [
     `<style>${css}</style>`,
-    text(0, 32, `${NUMERALS[index] || index + 1}.`, { size: 17, fill: t.accent, italic: true }),
-    text(left, 32, title, { size: 23, fill: t.text }),
-    leaderTo - leaderFrom > 24
-      ? `<line class="ld" x1="${r1(leaderFrom)}" y1="26" x2="${r1(leaderTo)}" y2="26" stroke="${t.muted}" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="0.1 8" opacity="0.7"/>`
+    set(pad, titleY, `${NUMERALS[index] || index + 1}.`, { size: narrow ? 16 : 18.5, font: 'italic', fill: t.accent }),
+    prefix ? set(left, titleY, prefix, { size: ownerSize, font: 'italic', fill: t.muted }) : '',
+    set(left + prefixW, titleY, name, { size: nameSize, fill: t.text }),
+    leaderTo - leaderFrom > 20
+      ? `<line class="ld" x1="${r1(leaderFrom)}" y1="${titleY - 6}" x2="${r1(leaderTo)}" y2="${titleY - 6}" stroke="${t.muted}" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="0.1 8" opacity="0.7"/>`
       : '',
-    stars ? text(W - 22, 32, stars, { size: 16, fill: t.sub, anchor: 'end' }) : '',
-    stars ? `<path class="tw" style="animation-delay:${-index * 0.7}s" transform="translate(${W - 16} 18.5) scale(0.95)" fill="${t.accent}" d="${STAR}"/>` : '',
-    text(left, 61, esc(fit(item.zh || '', 16, W - left - roleW)), { size: 16, fill: t.sub, family: KAI }),
-    text(left, 83, esc(fit(item.en || '', 13, W - left - roleW)), { size: 13, fill: t.muted, italic: true }),
-    text(W, 61, esc(role.zh.replace('{n}', prs)), { size: 14, fill: t.muted, family: KAI, anchor: 'end' }),
-    text(W, 83, esc(role.en.replace('{n}', prs)), { size: 13, fill: t.muted, italic: true, anchor: 'end' }),
+    stars ? set(starsRight, titleY, stars, { size: starSize, fill: t.sub, anchor: 'end' }) : '',
+    stars ? starIcon(t, starsRight + 5, titleY - (narrow ? 12.5 : 14), narrow ? 13.5 : 15, `class="tw" style="animation-delay:${-index * 0.7}s"`) : '',
   ];
-  return svg(106, `${item.repo}: ${item.en || item.zh || ''}`, body.join(''));
+  const title = `${item.repo}: ${item.en || item.zh || ''}`;
+  if (narrow) {
+    const lines = wrap(item.zh || item.en || '', 14.5, W - left - pad, 2);
+    const body = [
+      ...head,
+      ...lines.map((line, i) => sys(left, 52 + i * 21, esc(line), { size: 14.5, fill: t.sub, family: KAI })),
+      sys(left, 52 + lines.length * 21 + 1, esc(role.zh.replace('{n}', prs)), { size: 12.5, fill: t.muted, family: KAI }),
+    ];
+    return svg(t, W, 52 + lines.length * 21 + 22, title, body.join(''));
+  }
+  const roleW = 150;
+  const body = [
+    ...head,
+    sys(left, 61, esc(fit(item.zh || '', 16, W - left - roleW)), { size: 16, fill: t.sub, family: KAI }),
+    sys(left, 83, esc(fit(item.en || '', 13, W - left - roleW)), { size: 13, fill: t.muted, italic: true }),
+    sys(W, 61, esc(role.zh.replace('{n}', prs)), { size: 14, fill: t.muted, family: KAI, anchor: 'end' }),
+    sys(W, 83, esc(role.en.replace('{n}', prs)), { size: 13, fill: t.muted, italic: true, anchor: 'end' }),
+  ];
+  return svg(t, W, 106, title, body.join(''));
 }
 
-// The past year as a sea: contributions per day, smoothed into a swell, with fainter lines inside it
-// like depth contours that sway. Calm stretches keep a slight ripple so they still read as water,
-// and today is a dot that pulses at the right edge.
-function year(t) {
+// ---------- the past year as a sea ----------
+// Contributions per day, smoothed into a swell, with fainter lines inside it like depth contours
+// that sway. Calm stretches keep a slight ripple so they still read as water; the days my own
+// projects began are marked on the surface; today is a dot that pulses at the right edge.
+function year(t, mode) {
+  const narrow = mode === 'narrow';
+  const W = narrow ? 420 : 900, pad = narrow ? 10 : 0;
   const { first, days } = calendar;
-  const n = days.length, base = 172, height = 118, width = W - 9;
-  const x = (i) => (i / (n - 1)) * width;
+  const n = days.length, base = narrow ? 150 : 172, height = narrow ? 86 : 118, width = W - pad * 2 - 9;
+  const x = (i) => pad + (i / (n - 1)) * width;
   const smooth = (reach) => days.map((_, i) => {
     const from = Math.max(0, i - reach), to = Math.min(n - 1, i + reach);
     let sum = 0;
@@ -228,7 +378,7 @@ function year(t) {
       const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)];
       d += `C${r1(p1[0] + (p2[0] - p0[0]) / 6)} ${r1(p1[1] + (p2[1] - p0[1]) / 6)} ${r1(p2[0] - (p3[0] - p1[0]) / 6)} ${r1(p2[1] - (p3[1] - p1[1]) / 6)} ${r1(p2[0])} ${r1(p2[1])}`;
     }
-    return { d, end: pts.at(-1) };
+    return { d, end: pts.at(-1), y: (i) => point(i)[1] };
   };
   const surface = curve(3, 1, 0);
 
@@ -239,6 +389,37 @@ function year(t) {
   });
   // The opening partial month only gets a label when it has room before the next one.
   if (months.length > 1 && months[1].x - months[0].x < 44) months.shift();
+  const monthGap = narrow ? 2 : 1; // every other month when narrow
+
+  // Notes on the surface: the day each of my own works was created, if it falls inside the chart.
+  const noteSize = narrow ? 11.5 : 12.5;
+  const notes = cfg.works.filter((item) => isMine(item.repo) && stats.repos?.[item.repo]?.created)
+    .map((item) => ({ text: cfg.milestone.replace('{name}', item.repo.split('/')[1]), i: Math.round((utc(stats.repos[item.repo].created) - first) / DAY) }))
+    .filter((note) => note.i > 0 && note.i < n - 1)
+    .sort((a, b) => a.i - b.i)
+    .map((note) => ({ ...note, x: x(note.i), y: surface.y(note.i), w: measure(note.text, noteSize) }));
+  // The highest the swell gets between two x positions (smaller y is higher).
+  const crest = (xa, xb) => {
+    const at = (px) => Math.min(n - 1, Math.max(0, Math.round(((px - pad) / width) * (n - 1))));
+    let y = Infinity;
+    for (let i = at(xa); i <= at(xb); i++) y = Math.min(y, surface.y(i));
+    return y;
+  };
+  const placed = [];
+  for (const note of notes) {
+    // Text goes beside its mark, on whichever side the water is lower, lifted clear of the swell
+    // under it and of any note already placed.
+    const leftCrest = note.x - note.w - 6 < pad ? -Infinity : crest(note.x - note.w - 6, note.x);
+    const rightCrest = note.x + note.w + 6 > W - pad ? -Infinity : crest(note.x, note.x + note.w + 6);
+    const onLeft = leftCrest >= rightCrest;
+    let textY = Math.max(noteSize + 2, Math.max(leftCrest, rightCrest) - 9);
+    while (placed.some((p) => Math.abs(p.textY - textY) < noteSize + 3 && Math.abs(p.x - note.x) < note.w + p.w)) textY -= noteSize + 4;
+    placed.push({ ...note, onLeft, textY: Math.max(noteSize + 2, textY) });
+  }
+  const marks = placed.map((note) =>
+    `<line x1="${r1(note.x)}" y1="${r1(note.y - 4)}" x2="${r1(note.x)}" y2="${r1(note.textY - noteSize * 0.35)}" stroke="${t.muted}" stroke-width="1" stroke-dasharray="1 3" opacity="0.8"/>` +
+    `<circle cx="${r1(note.x)}" cy="${r1(note.y)}" r="2.6" fill="${t.bg}" stroke="${t.accent}" stroke-width="1.4"/>` +
+    sys(note.x + (note.onLeft ? -6 : 6), r1(note.textY), esc(note.text), { size: noteSize, fill: t.sub, family: KAI, anchor: note.onLeft ? 'end' : 'start' })).join('');
 
   const css = motion(
     '@keyframes sy{0%,100%{transform:translateY(0)}50%{transform:translateY(3px)}}.sy{animation:sy 6s ease-in-out infinite}' +
@@ -247,34 +428,59 @@ function year(t) {
   const [nowX, nowY] = surface.end.map(r1);
   const body = [
     `<style>${css}</style>`,
-    `<defs><linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${t.accent}" stop-opacity="0.3"/><stop offset="1" stop-color="${t.accent}" stop-opacity="0.03"/></linearGradient></defs>`,
-    `<path d="${surface.d}L${width} ${base + 6}L0 ${base + 6}Z" fill="url(#sea)"/>`,
+    `<defs><linearGradient id="sea" x1="0" y1="0" x2="0" y2="1">${accentStop(t, 0, 0.3)}${accentStop(t, 1, 0.03)}</linearGradient></defs>`,
+    `<path d="${surface.d}L${r1(pad + width)} ${base + 6}L${pad} ${base + 6}Z" fill="url(#sea)"/>`,
     `<path class="sy" style="animation-delay:-2s;animation-duration:8s" d="${curve(7, 0.36, 2.1).d}" fill="none" stroke="${t.accent}" stroke-width="1" opacity="0.28"/>`,
     `<path class="sy" d="${curve(5, 0.68, 1.1).d}" fill="none" stroke="${t.accent}" stroke-width="1" opacity="0.5"/>`,
     `<path d="${surface.d}" fill="none" stroke="${t.accent}" stroke-width="1.7" stroke-linecap="round"/>`,
+    marks,
     `<circle class="pg" cx="${nowX}" cy="${nowY}" r="3" fill="none" stroke="${t.accent}" stroke-width="1.2"/>`,
     `<circle cx="${nowX}" cy="${nowY}" r="3" fill="${t.accent}"/>`,
-    text(1, 30, esc(fill(cfg.year.zh)), { size: 17, fill: t.sub, family: KAI }),
-    text(1, 52, esc(fill(cfg.year.en)), { size: 13, fill: t.muted, italic: true }),
-    months.filter((m) => m.x < W - 24).map((m) => text(m.x, base + 30, m.name, { size: 12, fill: t.muted, italic: true })).join(''),
+    sys(pad + 1, narrow ? 24 : 30, esc(fill(cfg.year.zh)), { size: narrow ? 15 : 17, fill: t.sub, family: KAI }),
+    sys(pad + 1, narrow ? 43 : 52, esc(fill(cfg.year.en)), { size: narrow ? 12 : 13, fill: t.muted, italic: true }),
+    months.filter((m, i) => i % monthGap === 0 && m.x < W - pad - 24).map((m) => sys(m.x, base + 30, m.name, { size: 12, fill: t.muted, italic: true })).join(''),
   ];
-  return svg(base + 42, fill(cfg.year.en), body.join(''));
+  return svg(t, W, base + 42, fill(cfg.year.en), body.join(''));
 }
 
-// Colophon: the whale again, small, on its own patch of water; a closing line; and the small print.
-function footer(t) {
+// ---------- colophon ----------
+// The whale again, small, on its own patch of water; a closing line; then the signature, which
+// writes itself every so often, over a line of small capitals.
+function footer(t, mode) {
+  const narrow = mode === 'narrow';
+  const W = narrow ? 420 : 900;
   const frames = loop('whale');
   const s = 1.5, w = frames[0].rows[0].length * s, h = frames[0].rows.length * s, top = 16;
   const mark = sprite(mascots.whale.palette, frames, { x: (W - w) / 2, y: top, s, id: 'c' });
-  const note = [cfg.footer.note, stats.updated?.slice(0, 10)].filter(Boolean).join(' · ');
+  const quoteY = top + h + 58;
+  const signW = narrow ? 250 : 300, k = signW / signature.width, signH = signature.height * k;
+  const signX = (W - signW) / 2, signY = quoteY + 30;
+  const css = motion(
+    RIPPLE +
+    '@keyframes wr{0%{transform:scaleX(0)}14%,100%{transform:scaleX(1)}}.wr{transform-origin:0 0;animation:wr 16s ease-in-out infinite}' +
+    '@keyframes fd{0%,93%{opacity:1}98%,100%{opacity:0}}.fd{animation:fd 16s linear infinite}',
+    '.rp,.wr,.fd');
   const body = [
-    `<style>${mark.css}${motion(RIPPLE, '.rp')}</style>`,
+    `<style>${mark.css}${css}</style>`,
     mark.svg,
     ripples(t, W / 2, top + h + 5, [46, 26, 12]),
-    text(W / 2, top + h + 58, esc(cfg.footer.quote), { size: 17, fill: t.sub, family: KAI, anchor: 'middle', spacing: 2 }),
-    text(W / 2, top + h + 82, esc(note), { size: 12, fill: t.muted, italic: true, anchor: 'middle' }),
+    set(W / 2, quoteY, cfg.footer.quote, { size: narrow ? 16.5 : 18, font: 'kai', fill: t.sub, anchor: 'middle', spacing: 2 }),
+    `<clipPath id="pen"><rect class="wr" width="${signature.width}" height="${signature.height}"/></clipPath>`,
+    `<g class="fd" transform="translate(${r1(signX)} ${r1(signY)}) scale(${Math.round(k * 1e4) / 1e4})"><path clip-path="url(#pen)" fill="${t.text}" fill-rule="evenodd" d="${signature.d}"/></g>`,
+    cfg.footer.caption ? set(signX + 2, signY + signH * 0.87, fill(cfg.footer.caption), { size: narrow ? 9.5 : 11, fill: t.muted, spacing: narrow ? 1.5 : 1.9 }) : '',
   ];
-  return svg(top + h + 98, cfg.footer.quote, body.join(''));
+  return svg(t, W, Math.round(signY + signH + 18), `${cfg.footer.quote} — ${cfg.name}`, body.join(''));
+}
+
+// ---------- the "also" line ----------
+// Each name is its own small image, so each can be its own link; `plain` is the lead-in word.
+function chip(t, text, { plain = false } = {}) {
+  const size = 15, font = plain ? 'kai' : 'italic';
+  const textW = typeWidth(text, { size, font });
+  const w = Math.ceil(textW + (plain ? 8 : 24)), h = 26;
+  const body = (plain ? '' : `<rect x="0.5" y="0.5" width="${w - 1}" height="${h - 1}" rx="${(h - 1) / 2}" fill="none" stroke="${t.line}"/>`) +
+    set(plain ? 0 : 12, 17.5, text, { size, font, fill: plain ? t.muted : t.sub });
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(text)}"><title>${esc(text)}</title>${body}</svg>\n`;
 }
 
 // ---------- write assets ----------
@@ -282,27 +488,37 @@ const assets = new URL('assets/', root);
 await rm(assets, { recursive: true, force: true });
 await mkdir(assets, { recursive: true });
 let files = 0;
-async function emit(name, draw) {
-  for (const [theme, t] of Object.entries(THEMES)) {
-    await writeFile(new URL(`${name}-${theme}.svg`, assets), draw(t, theme));
+async function emit(name, draw, which = ['light', 'dark', 'narrow']) {
+  for (const mode of which) {
+    await writeFile(new URL(`${name}-${mode}.svg`, assets), draw(modes[mode], mode));
     files++;
   }
 }
 await emit('hero', hero);
-await emit('label-works', (t) => label(t, cfg.labels.works.zh, cfg.labels.works.en));
-for (const [i, item] of cfg.works.entries()) await emit(`work-${slug(item.repo)}`, (t) => work(t, item, i));
-await emit('label-year', (t) => label(t, cfg.labels.year.zh, cfg.labels.year.en));
+await emit('label-works', (t, mode) => label(t, mode, cfg.labels.works.zh, cfg.labels.works.en));
+for (const [i, item] of cfg.works.entries()) await emit(`work-${slug(item.repo)}`, (t, mode) => work(t, mode, item, i));
+await emit('label-year', (t, mode) => label(t, mode, cfg.labels.year.zh, cfg.labels.year.en));
 await emit('year', year);
 await emit('footer', footer);
+const themed = ['light', 'dark'];
+await emit('chip--more', (t) => chip(t, cfg.labels.more, { plain: true }), themed);
+for (const repo of cfg.more || []) await emit(`chip-${slug(repo)}`, (t) => chip(t, repo.split('/')[1]), themed);
+await emit('chip--merged', (t) => chip(t, cfg.labels.merged), themed);
 
 // ---------- write README.md ----------
 const RAW = `https://raw.githubusercontent.com/${cfg.user}/${cfg.user}/main/assets`;
 const GH = 'https://github.com';
+// Narrow screens get the adaptive file; otherwise GitHub picks dark or light. The width rule must
+// come first and must not mention the colour scheme (see the note at the top of this file).
 const pic = (name, alt) =>
-  `<picture><source media="(prefers-color-scheme: dark)" srcset="${RAW}/${name}-dark.svg"><img src="${RAW}/${name}-light.svg" alt="${esc(alt)}" width="100%"></picture>`;
+  `<picture><source media="(max-width: 600px)" srcset="${RAW}/${name}-narrow.svg"><source media="(prefers-color-scheme: dark)" srcset="${RAW}/${name}-dark.svg"><img src="${RAW}/${name}-light.svg" alt="${esc(alt)}" width="100%"></picture>`;
+const chipPic = (name, alt) =>
+  `<picture><source media="(prefers-color-scheme: dark)" srcset="${RAW}/${name}-dark.svg"><img src="${RAW}/${name}-light.svg" alt="${esc(alt)}" height="26"></picture>`;
 const link = (href, inner) => `<a href="${href}">${inner}</a>`;
-const names = (repos) => repos.map((r) => link(`${GH}/${r}`, r.split('/')[1])).join(' · ');
 const mergedAll = `${GH}/search?q=is%3Apr+author%3A${cfg.user}+is%3Amerged+-user%3A${cfg.user}&type=pullrequests`;
+const also = cfg.more?.length
+  ? [chipPic('chip--more', cfg.labels.more), ...cfg.more.map((repo) => link(`${GH}/${repo}`, chipPic(`chip-${slug(repo)}`, repo.split('/')[1]))), link(mergedAll, chipPic('chip--merged', cfg.labels.merged))].join('\n  ')
+  : '';
 
 const readme = `<!-- Generated by scripts/render.mjs from data/config.json. Edit the config, not this file. -->
 
@@ -314,12 +530,12 @@ const readme = `<!-- Generated by scripts/render.mjs from data/config.json. Edit
   ${pic('label-works', `${cfg.labels.works.zh} · ${cfg.labels.works.en}`)}
 ${cfg.works.map((p) => `  ${link(`${GH}/${p.repo}`, pic(`work-${slug(p.repo)}`, `${p.repo}: ${p.en || p.zh || ''}`))}`).join('\n')}
 </p>
-${cfg.more?.length ? `\n<sub>${cfg.labels.more}&nbsp; ${names(cfg.more)} · ${link(mergedAll, 'all merged PRs')}</sub>\n` : ''}
+${also ? `\n<p>\n  ${also}\n</p>\n` : ''}
 <p>
   ${pic('label-year', `${cfg.labels.year.zh} · ${cfg.labels.year.en}`)}
   ${pic('year', fill(cfg.year.en))}
-  ${link(`${GH}/${cfg.mascots.repo}`, pic('footer', cfg.footer.quote))}
+  ${pic('footer', `${cfg.footer.quote} — ${cfg.name}`)}
 </p>
 `;
 await writeFile(new URL('README.md', root), readme);
-console.log(`rendered ${files} SVGs and README.md`);
+console.log(`rendered ${files} SVGs and README.md · ${season}, ${asleep ? 'asleep' : 'awake'}, moon ${Math.round(moonPhase * 100)}%`);

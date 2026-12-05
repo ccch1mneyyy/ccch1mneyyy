@@ -46,6 +46,9 @@ if (owned) {
   const mine = owned.filter((r) => !r.fork);
   out.ownStars = mine.reduce((s, r) => s + r.stargazers_count, 0);
   out.ownForks = mine.reduce((s, r) => s + r.forks_count, 0);
+  // The repo pushed to most recently, for the "lately" line (this profile repo is pushed by its own workflow).
+  const latest = mine.filter((r) => r.name.toLowerCase() !== cfg.user.toLowerCase()).sort((a, b) => b.pushed_at.localeCompare(a.pushed_at))[0];
+  if (latest) out.latest = { repo: latest.full_name, pushed: latest.pushed_at };
 }
 
 out.repos = {};
@@ -54,7 +57,7 @@ for (const full of wanted) {
   if (prev.repos?.[full]) out.repos[full] = prev.repos[full];
   const listed = owned?.find((r) => r.full_name.toLowerCase() === full.toLowerCase());
   const r = listed || (await step(full, () => api(`/repos/${full}`)));
-  if (r) out.repos[full] = { stars: r.stargazers_count, forks: r.forks_count, language: r.language, ...(r.homepage ? { homepage: r.homepage } : {}) };
+  if (r) out.repos[full] = { stars: r.stargazers_count, forks: r.forks_count, language: r.language, created: r.created_at };
 }
 
 const merged = await step('merged PRs', () => searchCount(`is:pr is:merged author:${cfg.user} -user:${cfg.user}`));

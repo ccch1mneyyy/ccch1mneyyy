@@ -1,20 +1,39 @@
 {
   "user": "ccch1mneyyy",
   "name": "Chimney",
+  "timezone": "Asia/Shanghai",
   "taglineZh": "一个试图用AI做点东西的普通人",
   "taglineEn": "An ordinary person trying to build things with AI.",
-  "motto": { "text": "Ancora imparo.", "zh": "我仍在学习。" },
-  "story": {
-    "zh": "公开仓库 {repos} 个，一共 {stars} star；还有 {prs} 个 PR 合进了别人的项目。",
-    "en": "{repos} public repos, {stars} stars; plus {prs} PRs merged into other people's projects."
+  "motto": {
+    "text": "Ancora imparo.",
+    "zh": "我仍在学习。"
+  },
+  "now": {
+    "zh": "",
+    "en": "",
+    "autoZh": "最近在改 {repo}。",
+    "autoEn": "Lately: working on {repo}."
+  },
+  "stars": {
+    "caption": "stars on GitHub"
   },
   "labels": {
-    "works": { "zh": "做过的东西", "en": "things I've worked on" },
-    "year": { "zh": "这一年", "en": "the past year" },
-    "more": "还有"
+    "works": {
+      "zh": "做过的东西",
+      "en": "things I've worked on"
+    },
+    "year": {
+      "zh": "这一年",
+      "en": "the past year"
+    },
+    "more": "还有",
+    "merged": "all merged PRs"
   },
   "roles": {
-    "author": { "zh": "作者", "en": "author" },
+    "author": {
+      "zh": "作者",
+      "en": "author"
+    },
     "contributor": {
       "zh": "贡献 {n} 个 PR",
       "en": "{n} PRs merged"
@@ -24,14 +43,38 @@
     "zh": "一共 {contributions} 次贡献。",
     "en": "{contributions} contributions in all."
   },
+  "milestone": "{name} 开坑",
   "footer": {
     "quote": "苔花如米小，也学牡丹开。",
-    "note": "Deepy & 鲸娘 · dsh-TUI"
+    "caption": "OPEN SOURCE © {year}"
   },
   "mascots": {
     "repo": "ccch1mneyyy/dsh-TUI",
-    "whale": { "frames": "assets/deepy/frames.json", "play": [ "idle", "idle", "idle-spout" ] },
-    "girl": { "frames": "assets/whaleGirl/frames.json", "images": "assets/whaleGirl/img", "grid": [ 69, 66 ], "play": [ "idle" ] }
+    "whale": {
+      "frames": "assets/deepy/frames.json",
+      "play": [
+        "idle",
+        "idle",
+        "idle-spout"
+      ],
+      "night": [
+        "sleeping"
+      ]
+    },
+    "girl": {
+      "frames": "assets/whaleGirl/frames.json",
+      "images": "assets/whaleGirl/img",
+      "grid": [
+        69,
+        66
+      ],
+      "play": [
+        "idle"
+      ],
+      "night": [
+        "sleeping"
+      ]
+    }
   },
   "works": [
     {

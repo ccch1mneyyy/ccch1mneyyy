@@ -2,6 +2,7 @@
 // both as palette-indexed pixel frames that scripts/render.mjs turns into animated SVG.
 // The whale already ships in that format. The maid girl ships as PNG frames of scaled-up pixel art,
 // so each PNG is sampled back to its pixel grid and its colours are folded into a small palette.
+// Each mascot gets the animations it plays by day and the ones it plays at night.
 // Run it again after changing `mascots` in the config.
 // Usage: node scripts/mascots.mjs
 import { readFile, writeFile, mkdir, rm } from 'node:fs/promises';
@@ -31,7 +32,7 @@ const save = (name, data) => writeFile(new URL(name, out), `${JSON.stringify(dat
 {
   const all = JSON.parse((await get(mascots.whale.frames)).toString('utf8'));
   const animations = {};
-  for (const a of pick(all, [...new Set(mascots.whale.play)])) animations[a.key] = a.frames.map(({ dur, rows }) => ({ dur, rows }));
+  for (const a of pick(all, [...new Set([...mascots.whale.play, ...(mascots.whale.night || [])])])) animations[a.key] = a.frames.map(({ dur, rows }) => ({ dur, rows }));
   const used = new Set(Object.values(animations).flatMap((frames) => frames.flatMap((f) => [...f.rows.join('')])));
   const palette = Object.fromEntries(Object.entries(all.palette).filter(([ch]) => used.has(ch)));
   await save('whale.json', { source: `${mascots.repo}/${mascots.whale.frames}`, size: all.size, palette, animations });
@@ -110,9 +111,9 @@ function buildPalette(frames, tolerance) {
 }
 
 {
-  const { frames: framesPath, images, play, grid } = mascots.girl;
+  const { frames: framesPath, images, play, night = [], grid } = mascots.girl;
   const all = JSON.parse((await get(framesPath)).toString('utf8'));
-  const picked = pick(all, [...new Set(play)]);
+  const picked = pick(all, [...new Set([...play, ...night])]);
   const sampled = [];
   for (const a of picked) {
     for (let i = 0; i < a.frames.length; i++) {
