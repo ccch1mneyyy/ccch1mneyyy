@@ -2,46 +2,55 @@
   "user": "ccch1mneyyy",
   "name": "Chimney",
   "taglineZh": "试图用 AI 做点东西 ~",
-  "taglineEn": "Trying to make a little something with AI.",
+  "taglineEn": "Trying to build things with AI.",
   "story": {
-    "zh": "写了 {repos} 个仓库，攒下 {stars} 颗星星，往别人的项目里合进了 {prs} 个 PR。",
-    "en": "{repos} repositories, {stars} stars, and {prs} pull requests merged into other people's projects."
+    "zh": "公开仓库 {repos} 个，一共 {stars} star；还有 {prs} 个 PR 合进了别人的项目。",
+    "en": "{repos} public repos, {stars} stars; plus {prs} PRs merged into other people's projects."
   },
-  "tides": {
-    "zh": "{contributions} 次贡献，汇成过去一年的潮汐。",
-    "en": "{contributions} contributions over the past year, drawn as tides."
+  "labels": {
+    "works": { "zh": "做过的东西", "en": "things I've worked on" },
+    "year": { "zh": "这一年", "en": "the past year" },
+    "more": "还有"
+  },
+  "roles": {
+    "author": { "zh": "作者", "en": "author" },
+    "contributor": { "zh": "贡献 {n} 个 PR", "en": "{n} PRs merged" }
+  },
+  "year": {
+    "zh": "一共 {contributions} 次贡献。",
+    "en": "{contributions} contributions in all."
   },
   "mascots": {
     "repo": "ccch1mneyyy/dsh-TUI",
-    "credit": "Deepy & 鲸娘 · the pixel mascots of dsh-TUI and dsh-Go",
+    "credit": "鲸鱼叫 Deepy，女仆娘叫鲸娘，都是 dsh-TUI 的吉祥物",
     "whale": { "frames": "assets/deepy/frames.json", "play": ["idle", "idle", "idle-spout"] },
     "girl": { "frames": "assets/whaleGirl/frames.json", "images": "assets/whaleGirl/img", "grid": [69, 66], "play": ["idle"] }
   },
   "works": [
     {
       "repo": "ccch1mneyyy/dsh-Go",
-      "zh": "把 DSH 装进口袋：在手机上本机运行，也能遥控你的电脑。",
-      "en": "DeepSeek Harness in your pocket: runs natively on your phone and remote-controls your computer."
+      "zh": "DeepSeek Harness 装进口袋：手机本机运行，也能遥控你的电脑。",
+      "en": "DeepSeek Harness on your phone: runs locally, or remote-controls your computer."
     },
     {
       "repo": "ccch1mneyyy/dsh-TUI",
-      "zh": "DSH 官方首推的 TUI：轻、快，鼠标用起来很顺。",
-      "en": "The officially recommended TUI for DSH: fast, lightweight, with smooth mouse support."
+      "zh": "DSH 官方首推的 TUI 插件，高性能低占用，带一只像素鲸鱼，npm 一键安装。",
+      "en": "DSH's officially recommended TUI plugin: fast, light, with a pixel whale. One npm command to install."
     },
     {
       "repo": "voyager-crew/voyager",
-      "zh": "Gemini、Claude、ChatGPT、DeepSeek 的增强套件，附带一个随处可用的提示词管理器。",
-      "en": "Enhancement suite for Gemini, AI Studio, Claude, ChatGPT & DeepSeek, plus a prompt manager for any site."
+      "zh": "Gemini、Claude、ChatGPT、DeepSeek 的增强套件，提示词管理器在任何网站都能用。",
+      "en": "Enhancement suite for Gemini, AI Studio, Claude, ChatGPT & DeepSeek, plus a prompt manager for any website."
     },
     {
-      "repo": "Fei2411/DS-Bot",
-      "zh": "一支常驻的 DSH bot 小队，bot 之间能互发消息，也能拉群聊天。",
-      "en": "A team of long-lived bots for DeepSeek Harness, with bot-to-bot messages and group chats."
+      "repo": "Fei-Craft/DS-Bot",
+      "zh": "给 DeepSeek Harness 配一组长期在线的 bot，能互相发消息，也能群聊。",
+      "en": "A team of long-lived bots for DeepSeek Harness, with main bots, bot-to-bot messages and group chats."
     },
     {
       "repo": "T-Auto/dsh-ops",
-      "zh": "DSH 的底层操作工具箱，省 token，也省任务执行的时间。",
-      "en": "Low-level operations toolkit for DSH that cuts token usage and task execution time."
+      "zh": "DSH 底层操作工具插件，省 token，也省时间。",
+      "en": "A toolkit for low-level operations in DSH that cuts token usage and task time."
     }
   ],
   "more": [

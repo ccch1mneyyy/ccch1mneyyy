@@ -7,8 +7,8 @@
   "mergedPRs": 113,
   "prs": {
     "voyager-crew/voyager": 21,
-    "Fei2411/DS-Bot": 12,
-    "T-Auto/dsh-ops": 16
+    "T-Auto/dsh-ops": 16,
+    "Fei-Craft/DS-Bot": 12
   },
   "repos": {
     "ccch1mneyyy/dsh-Go": {
@@ -27,14 +27,14 @@
       "forks": 691,
       "language": "TypeScript"
     },
-    "Fei2411/DS-Bot": {
-      "stars": 6121,
-      "forks": 570,
-      "language": "JavaScript"
-    },
     "T-Auto/dsh-ops": {
       "stars": 5498,
       "forks": 193,
+      "language": "JavaScript"
+    },
+    "Fei-Craft/DS-Bot": {
+      "stars": 6121,
+      "forks": 570,
       "language": "JavaScript"
     }
   },
@@ -415,5 +415,5 @@
       84
     ]
   },
-  "updated": "2026-12-05T14:36:54.825Z"
+  "updated": "2026-12-05T14:58:39.942Z"
 }
