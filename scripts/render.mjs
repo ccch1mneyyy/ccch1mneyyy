@@ -459,24 +459,26 @@ function footer(t, mode) {
   // The caption tucks under the left half of the signature, before its closing loop.
   const captionSize = narrow ? 8.5 : 9, captionSpacing = narrow ? 1.1 : 1.3;
   // The signature is written the way it was signed: one long stroke from the C through to the end
-  // of the y, then the bar. Each stroke is a wide line along the pen's path inside a mask, drawn by
-  // sliding its dash; the precise outline shows through wherever the pen has been.
-  const [long, bar] = signature.strokes;
-  const cycle = 14, longEnd = 24, barStart = 26, barEnd = Math.round((barStart + (longEnd * bar.length) / long.length * 1.6) * 10) / 10;
+  // of the y, then the bar. Its ink comes as frames in the order the pen laid it down (see
+  // data/signature.json); each switches on at its moment, and once the writing is done the
+  // precise outline takes over.
+  const cycle = 12, lead = 0.5;
+  const at = (seconds) => `${Math.round(((seconds + lead) / cycle) * 1e4) / 100}%`;
   const css = motion(
     RIPPLE +
-    `@keyframes s1{0%{stroke-dashoffset:1}${longEnd}%,100%{stroke-dashoffset:0}}.s1{animation:s1 ${cycle}s cubic-bezier(.4,0,.6,1) infinite}` +
-    `@keyframes s2{0%,${barStart}%{stroke-dashoffset:1}${barEnd}%,100%{stroke-dashoffset:0}}.s2{animation:s2 ${cycle}s cubic-bezier(.4,0,.6,1) infinite}` +
+    signature.frames.map((frame, i) => `@keyframes f${i}{0%{opacity:0}${at(frame.at)},100%{opacity:1}}`).join('') +
+    `.fr{animation-duration:${cycle}s;animation-timing-function:step-end;animation-iteration-count:infinite}` +
+    `@keyframes fin{0%{opacity:0}${at(signature.end + 0.06)},100%{opacity:1}}.fin{animation:fin ${cycle}s step-end infinite}` +
     `@keyframes fd{0%,93%{opacity:1}98%,100%{opacity:0}}.fd{animation:fd ${cycle}s linear infinite}`,
-    '.rp,.s1,.s2,.fd');
-  const pen = (cls, d) => `<path class="${cls}" pathLength="1" d="${d}" fill="none" stroke="#fff" stroke-width="${signature.pen}" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="1 1.2"/>`;
+    '.rp,.fr,.fin,.fd');
   const body = [
     `<style>${mark.css}${css}</style>`,
     mark.svg,
     ripples(t, W / 2, top + h + 5, [46, 26, 12]),
     set(W / 2, quoteY, cfg.footer.quote, { size: narrow ? 16.5 : 18, font: 'kai', fill: t.sub, anchor: 'middle', spacing: 2 }),
-    `<mask id="pen" maskUnits="userSpaceOnUse" x="-30" y="-30" width="${r1(signature.width + 60)}" height="${r1(signature.height + 60)}">${pen('s1', long.d)}${pen('s2', bar.d)}</mask>`,
-    `<g class="fd" transform="translate(${r1(signX)} ${r1(signY)}) scale(${Math.round(k * 1e4) / 1e4})"><path mask="url(#pen)" fill="${t.text}" fill-rule="evenodd" d="${signature.d}"/></g>`,
+    `<g class="fd" fill="${t.text}" fill-rule="evenodd" transform="translate(${r1(signX)} ${r1(signY)}) scale(${Math.round(k * 1e4) / 1e4})">` +
+      signature.frames.map((frame, i) => `<path class="fr" style="animation-name:f${i}" d="${frame.d}"/>`).join('') +
+      `<path class="fin" d="${signature.d}"/></g>`,
     cfg.footer.caption ? set(signX + 2, signY + signH * 0.87, fill(cfg.footer.caption), { size: captionSize, fill: t.muted, spacing: captionSpacing }) : '',
   ];
   return svg(t, W, Math.round(signY + signH + 18), `${cfg.footer.quote} — ${cfg.name}`, body.join(''));
