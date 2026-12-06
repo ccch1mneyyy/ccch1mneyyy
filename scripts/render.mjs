@@ -398,53 +398,43 @@ function label(t, mode, zh, en, deco) {
 const embed = async (file) => `data:image/jpeg;base64,${(await readFile(new URL(`data/photos/${file}`, root))).toString('base64')}`;
 const photoData = await Promise.all((cfg.photos?.items ?? []).map(async (p) => ({ ...p, uri: await embed(p.file) })));
 const portraitData = cfg.portrait ? { ...cfg.portrait, uri: await embed(cfg.portrait.file) } : null;
-// The first picture, when the config names one: a photograph of me, whole, with the name and
-// taglines set on its darker corner (wide) or under it (narrow, where the picture is too small
-// to carry words). The strip of sea from `hero` follows it.
+// The first picture, when the config names one: the name and taglines set as they always were,
+// and beside them (under them when narrow) a photograph of me, whole, mounted like a print:
+// a hairline frame a little way off the picture, drawn once, and a caption under its corner.
+// Nothing is set on the photograph itself. The strip of sea from `hero` follows.
 function portrait(t, mode) {
   const narrow = mode === 'narrow';
-  const W = narrow ? 420 : 900, pad = narrow ? 10 : 0, inner = W - pad * 2;
-  const p = portraitData, H = Math.round((inner * p.h) / p.w);
-  const frame = `x="${pad}" y="0" width="${inner}" height="${H}"`;
-  const site = cfg.site?.label;
-  const arrow = (x, y, color) => `<path transform="translate(${r1(x)} ${y - 2})" d="M0 0L6 -6M1.6 -6H6V-1.6" fill="none" stroke="${color}" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>`;
-  const stroke = (x, y, w, color, opacity) =>
-    `<path class="dr" pathLength="1" d="M${x} ${y}c${r1(w * 0.19)} -7 ${r1(w * 0.38)} 5 ${r1(w * 0.58)} -2s${r1(w * 0.28)} -5 ${r1(w * 0.44)} 1" fill="none" stroke="${color}" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="1 1.2" opacity="${opacity}"/>`;
-  const picture =
-    `<clipPath id="pc"><rect ${frame} rx="8"/></clipPath>` +
-    `<image href="${p.uri}" ${frame} preserveAspectRatio="none" clip-path="url(#pc)"/>`;
-  const edge = `<rect ${frame} rx="8" fill="none" stroke="${t.line}" opacity="0.7"/>`;
-  const css = `<style>${motion('@keyframes dr{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}.dr{animation:dr 1.6s .7s ease-out both}' + ENTER + breath('dot', 0.4, 4.8), '.dr,.in,.dot')}</style>`;
-  const title = `${cfg.name} — ${cfg.taglineZh} ${cfg.taglineEn}${site ? ` ${site}` : ''}`;
-  if (narrow) {
-    const nameSize = 54, nameY = H + 60, nameW = typeWidth(cfg.name, { size: nameSize, font: 'italic' });
-    const body = [
-      css,
-      enter(0, picture + edge),
-      enter(0.2, set(pad, nameY, cfg.name, { size: nameSize, font: 'italic', fill: t.text }) +
-        `<g class="dot">${set(pad + nameW + 1, nameY, '.', { size: nameSize, fill: t.accent })}</g>`),
-      stroke(pad, nameY + 13, nameW, t.accent, 0.7),
-      enter(0.4, set(pad + 1, nameY + 38, cfg.taglineZh, { size: 18.5, font: 'kai', fill: t.text, spacing: 1 })),
-      enter(0.55, set(pad + 1, nameY + 61, cfg.taglineEn, { size: 14.5, font: 'italic', fill: t.muted })),
-      site ? enter(0.7, set(pad + 1, nameY + 84, site, { size: 14.5, font: 'italic', fill: t.accent }) + arrow(pad + 1 + typeWidth(site, { size: 14.5, font: 'italic' }) + 6, nameY + 84, t.accent)) : '',
-    ];
-    return svg(t, W, nameY + 98, title, body.join(''));
-  }
-  // Wide: the words sit low on the left, over the wet sand, behind a veil that darkens only that corner.
-  const ink = '#ffffff', x = 40, nameSize = 76, nameY = H - 128, nameW = typeWidth(cfg.name, { size: nameSize, font: 'italic' });
+  const W = narrow ? 420 : 900, pad = narrow ? 10 : 0;
+  const p = portraitData, site = cfg.site?.label, mat = narrow ? 5 : 6;
+  // the frame's box; the photograph sits inside it by `mat` on every side
+  const frameW = narrow ? W - pad * 2 : 500, frameX = W - pad - frameW;
+  const picW = frameW - mat * 2, picH = (picW * p.h) / p.w, frameH = picH + mat * 2;
+  const frameY = narrow ? 162 : 16;
+  const [nameY, nameSize] = narrow ? [58, 54] : [Math.round(frameY + frameH / 2 - 14), 78];
+  const nameW = typeWidth(cfg.name, { size: nameSize, font: 'italic' });
+  const lines = narrow ? { zh: [38, 18.5, 1], en: [61, 14.5], site: [84, 14.5] } : { zh: [56, 23, 2], en: [83, 17], site: [110, 17] };
+  const pic = `x="${r1(frameX + mat)}" y="${r1(frameY + mat)}" width="${r1(picW)}" height="${r1(picH)}"`;
+  const capY = Math.round(frameY + frameH) + (narrow ? 19 : 21);
+  const css = motion(
+    '@keyframes dr{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}.dr{animation:dr 1.6s .5s ease-out both}' +
+    '@keyframes fm{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}.fm{animation:fm 2.4s .9s cubic-bezier(.4,.1,.2,1) both}' +
+    ENTER + breath('dot', 0.4, 4.8), '.dr,.fm,.in,.dot');
   const body = [
-    css,
-    `<defs><linearGradient id="vl" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#140e18" stop-opacity="0.62"/><stop offset="0.36" stop-color="#140e18" stop-opacity="0.3"/><stop offset="0.6" stop-color="#140e18" stop-opacity="0"/></linearGradient>` +
-      `<linearGradient id="vb" x1="0" y1="0" x2="0" y2="1"><stop offset="0.45" stop-color="#140e18" stop-opacity="0"/><stop offset="1" stop-color="#140e18" stop-opacity="0.45"/></linearGradient></defs>`,
-    enter(0, picture + `<g clip-path="url(#pc)"><rect ${frame} fill="url(#vl)"/><rect ${frame} fill="url(#vb)"/></g>` + edge),
-    enter(0.25, set(x, nameY, cfg.name, { size: nameSize, font: 'italic', fill: ink }) +
-      `<g class="dot">${set(x + nameW + 1, nameY, '.', { size: nameSize, fill: '#aebcff' })}</g>`),
-    stroke(x, nameY + 17, nameW, ink, 0.55),
-    enter(0.45, set(x + 1, nameY + 54, cfg.taglineZh, { size: 22, font: 'kai', fill: ink, spacing: 2, opacity: 0.96 })),
-    enter(0.6, set(x + 1, nameY + 80, cfg.taglineEn, { size: 16.5, font: 'italic', fill: ink, opacity: 0.8 })),
-    site ? enter(0.75, set(x + 1, nameY + 106, site, { size: 16.5, font: 'italic', fill: ink, opacity: 0.92 }) + arrow(x + 1 + typeWidth(site, { size: 16.5, font: 'italic' }) + 6, nameY + 106, ink)) : '',
+    `<style>${css}</style>`,
+    enter(0, set(pad, nameY, cfg.name, { size: nameSize, font: 'italic', fill: t.text }) +
+      `<g class="dot">${set(pad + nameW + 1, nameY, '.', { size: nameSize, fill: t.accent })}</g>`),
+    `<path class="dr" pathLength="1" d="M${pad} ${nameY + (narrow ? 13 : 17)}c${r1(nameW * 0.19)} -7 ${r1(nameW * 0.38)} 5 ${r1(nameW * 0.58)} -2s${r1(nameW * 0.28)} -5 ${r1(nameW * 0.44)} 1" fill="none" stroke="${t.accent}" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="1 1.2" opacity="0.7"/>`,
+    enter(0.3, set(pad + 1, nameY + lines.zh[0], cfg.taglineZh, { size: lines.zh[1], font: 'kai', fill: t.text, spacing: lines.zh[2] })),
+    enter(0.5, set(pad + 1, nameY + lines.en[0], cfg.taglineEn, { size: lines.en[1], font: 'italic', fill: t.muted })),
+    site ? enter(0.65, set(pad + 1, nameY + lines.site[0], site, { size: lines.site[1], font: 'italic', fill: t.accent }) +
+      `<path transform="translate(${r1(pad + 1 + typeWidth(site, { size: lines.site[1], font: 'italic' }) + 6)} ${nameY + lines.site[0] - 2})" d="M0 0L6 -6M1.6 -6H6V-1.6" fill="none" stroke="${t.accent}" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>`) : '',
+    enter(0.7, `<clipPath id="pc"><rect ${pic} rx="2"/></clipPath><image href="${p.uri}" ${pic} preserveAspectRatio="none" clip-path="url(#pc)"/>`),
+    // the frame, starting from its top left corner and going round
+    `<path class="fm" pathLength="1" d="M${r1(frameX + 0.5)} ${r1(frameY + 0.5)}h${r1(frameW - 1)}v${r1(frameH - 1)}h${r1(1 - frameW)}z" fill="none" stroke="${t.muted}" stroke-width="1" stroke-dasharray="1 1.2" opacity="0.6"/>`,
+    p.caption ? enter(1.4, set(W - pad, capY, p.caption, { size: narrow ? 12 : 13, font: 'italic', fill: t.muted, anchor: 'end' })) : '',
   ];
-  return svg(t, W, H, title, body.join(''));
+  const height = Math.max(capY + 10, narrow ? 0 : nameY + lines.site[0] + 16);
+  return svg(t, W, height, `${cfg.name} — ${cfg.taglineZh} ${cfg.taglineEn}${site ? ` ${site}` : ''}`, body.join(''));
 }
 
 function photos(t, mode) {
