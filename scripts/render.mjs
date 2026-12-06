@@ -424,15 +424,35 @@ function portrait(t, mode) {
   // small crisp touches that only go where the picture has an edge. The passes overlap: the next
   // one begins while the one before is still going on, so the picture sharpens by degrees and
   // never all at once. A step's strokes share a width, a shade broader or narrower than the pass's own.
-  const START = [0.3, 0.7, 1.3, 2.0, 2.8, 3.7, 4.7], SPAN = [0.7, 1.0, 1.2, 1.4, 1.6, 1.8, 1.1], STEPS = [9, 15, 20, 26, 36, 46, 26];
+  // The last two passes, the small strokes and the touches, are given the longest: that is where
+  // the picture comes into its own.
+  const START = [0.3, 0.7, 1.3, 2.0, 2.8, 3.7, 4.9], SPAN = [0.7, 1.0, 1.2, 1.4, 1.7, 2.5, 2.2], STEPS = [9, 15, 20, 26, 36, 56, 40];
   let paint = '', painted = 0.3;
   if (strokes) {
-    const k = picW / strokes.w;
-    paint = strokes.passes.map((pass, i) => (pass.soft
-      ? `<filter id="ws${i}" filterUnits="userSpaceOnUse" x="-60" y="-60" width="${strokes.w + 120}" height="${strokes.h + 120}"><feGaussianBlur stdDeviation="${pass.soft}"/></filter>` : '')).join('') +
-      `<g transform="translate(${r1(frameX + mat)} ${r1(frameY + mat)}) scale(${Math.round(k * 1e4) / 1e4})" fill="none" stroke-linecap="round">` +
+    const k = picW / strokes.w, edge = 24;
+    const region = `filterUnits="userSpaceOnUse" x="${-edge}" y="${-edge}" width="${strokes.w + edge * 2}" height="${strokes.h + edge * 2}"`;
+    // Oil paint, in one filter over everything painted. The strokes' edges are pushed about a
+    // little, so none is a clean capsule. Then the paint is given body: its own lights and darks,
+    // together with a grain drawn out along the way the brush mostly goes, are read as the height
+    // of the paint and lit from the upper left, which leaves ridges where one stroke lies over
+    // another and bristle marks along each.
+    const oil = `<filter id="oil" ${region} color-interpolation-filters="sRGB">` +
+      '<feTurbulence type="fractalNoise" baseFrequency="0.03 0.05" numOctaves="1" seed="7" result="wob"/>' +
+      '<feDisplacementMap in="SourceGraphic" in2="wob" scale="5" xChannelSelector="R" yChannelSelector="G" result="pt"/>' +
+      '<feTurbulence type="fractalNoise" baseFrequency="0.016 0.3" numOctaves="2" seed="3" result="grain"/>' +
+      '<feColorMatrix in="grain" type="luminanceToAlpha" result="grainH"/>' +
+      '<feColorMatrix in="pt" type="luminanceToAlpha" result="ptH"/>' +
+      '<feComposite in="ptH" in2="grainH" operator="arithmetic" k1="0" k2="0.78" k3="0.22" k4="0" result="h0"/>' +
+      '<feGaussianBlur in="h0" stdDeviation="1.3" result="h"/>' +
+      '<feDiffuseLighting in="h" surfaceScale="3.6" diffuseConstant="1.17" lighting-color="#fff" result="shade"><feDistantLight azimuth="225" elevation="58"/></feDiffuseLighting>' +
+      '<feSpecularLighting in="h" surfaceScale="4" specularConstant="0.3" specularExponent="24" lighting-color="#fff6ec" result="shine"><feDistantLight azimuth="225" elevation="50"/></feSpecularLighting>' +
+      '<feComposite in="pt" in2="shade" operator="arithmetic" k1="1" k2="0" k3="0" k4="0" result="lit"/>' +
+      '<feComposite in="shine" in2="lit" operator="arithmetic" k1="0" k2="0.55" k3="1" k4="0" result="wet"/>' +
+      '<feComposite in="wet" in2="pt" operator="in"/></filter>';
+    paint = oil + strokes.passes.map((pass, i) => (pass.soft ? `<filter id="ws${i}" ${region}><feGaussianBlur stdDeviation="${pass.soft}"/></filter>` : '')).join('') +
+      `<g transform="translate(${r1(frameX + mat)} ${r1(frameY + mat)}) scale(${Math.round(k * 1e4) / 1e4})"><g filter="url(#oil)" fill="none" stroke-linecap="round">` +
       // the canvas is toned first, as a painter would, so no bare patch shows through at the end
-      (strokes.ground ? `<rect class="gd" width="${strokes.w}" height="${strokes.h}" fill="#${strokes.ground}"/>` : '');
+      (strokes.ground ? `<rect class="gd" x="${-edge}" y="${-edge}" width="${strokes.w + edge * 2}" height="${strokes.h + edge * 2}" fill="#${strokes.ground}"/>` : '');
     strokes.passes.forEach((pass, i) => {
       const last = START.length - 1, start = START[Math.min(i, last)], span = SPAN[Math.min(i, last)], steps = STEPS[Math.min(i, last)];
       const list = pass.strokes, per = Math.ceil(list.length / steps);
@@ -446,11 +466,11 @@ function portrait(t, mode) {
       if (pass.soft) paint += '</g>';
       painted = Math.max(painted, start + span);
     });
-    paint += '</g>';
+    paint += '</g></g>';
   }
   const css = motion(
     '@keyframes dr{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}.dr{animation:dr 1.6s .5s ease-out both}' +
-    '@keyframes fm{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}.fm{animation:fm 5.2s .4s cubic-bezier(.4,.1,.2,1) both}' +
+    '@keyframes fm{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}.fm{animation:fm 6.4s .4s cubic-bezier(.4,.1,.2,1) both}' +
     ENTER + breath('dot', 0.4, 4.8) +
     // The photograph arrives the way it does on chimneys.ai: painted first, in short strokes that
     // take their colours from it, broad ones and then finer; then the painting gives way to the
