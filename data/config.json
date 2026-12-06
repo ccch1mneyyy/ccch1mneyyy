@@ -8,6 +8,10 @@
     "text": "Ancora imparo.",
     "zh": "我仍在学习。"
   },
+  "site": {
+    "url": "https://chimneys.ai",
+    "label": "chimneys.ai"
+  },
   "now": {
     "zh": "",
     "en": "",
