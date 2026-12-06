@@ -419,40 +419,45 @@ function portrait(t, mode) {
   const pic = `x="${r1(frameX + mat)}" y="${r1(frameY + mat)}" width="${r1(picW)}" height="${r1(picH)}"`;
   const capY = Math.round(frameY + frameH) + (narrow ? 19 : 21);
   const midX = frameX + frameW / 2, midY = frameY + frameH / 2;
-  // The strokes, a few at a time. A soft wash goes down first (its passes are blurred a little, so
-  // it reads as paint laid in, not as separate marks); the passes after it are crisp and each is
-  // finer than the last, down to small touches that only go where the picture has an edge. A
-  // step's strokes share a width, a shade broader or narrower than the pass's own.
+  // The strokes, a few at a time. A soft wash goes down first (blurred, so it reads as paint laid
+  // in, not as separate marks); each pass after it is finer and less soft than the last, down to
+  // small crisp touches that only go where the picture has an edge. The passes overlap: the next
+  // one begins while the one before is still going on, so the picture sharpens by degrees and
+  // never all at once. A step's strokes share a width, a shade broader or narrower than the pass's own.
+  const START = [0.3, 0.7, 1.3, 2.0, 2.8, 3.7, 4.7], SPAN = [0.7, 1.0, 1.2, 1.4, 1.6, 1.8, 1.1], STEPS = [9, 15, 20, 26, 36, 46, 26];
   let paint = '', painted = 0.3;
   if (strokes) {
     const k = picW / strokes.w;
-    paint = `<filter id="ws" filterUnits="userSpaceOnUse" x="-60" y="-60" width="${strokes.w + 120}" height="${strokes.h + 120}"><feGaussianBlur stdDeviation="9"/></filter>` +
+    paint = strokes.passes.map((pass, i) => (pass.soft
+      ? `<filter id="ws${i}" filterUnits="userSpaceOnUse" x="-60" y="-60" width="${strokes.w + 120}" height="${strokes.h + 120}"><feGaussianBlur stdDeviation="${pass.soft}"/></filter>` : '')).join('') +
       `<g transform="translate(${r1(frameX + mat)} ${r1(frameY + mat)}) scale(${Math.round(k * 1e4) / 1e4})" fill="none" stroke-linecap="round">` +
       // the canvas is toned first, as a painter would, so no bare patch shows through at the end
       (strokes.ground ? `<rect class="gd" width="${strokes.w}" height="${strokes.h}" fill="#${strokes.ground}"/>` : '');
     strokes.passes.forEach((pass, i) => {
-      const list = pass.strokes, steps = [8, 14, 22, 34, 44, 26][i] ?? 26, span = [0.3, 0.4, 0.55, 0.75, 0.95, 0.6][i] ?? 0.6, per = Math.ceil(list.length / steps);
-      if (pass.soft) paint += '<g filter="url(#ws)">';
+      const last = START.length - 1, start = START[Math.min(i, last)], span = SPAN[Math.min(i, last)], steps = STEPS[Math.min(i, last)];
+      const list = pass.strokes, per = Math.ceil(list.length / steps);
+      if (pass.soft) paint += `<g filter="url(#ws${i})">`;
       for (let s = 0; s * per < list.length; s++) {
         const width = Math.round(pass.width * (0.82 + 0.36 * ((s * 7) % 10) / 9) * 10) / 10;
-        paint += `<g class="bs" stroke-width="${width}" style="animation-delay:${Math.round((painted + (span * s) / steps) * 100) / 100}s">` +
+        // broad strokes come up slowly, small ones quickly
+        paint += `<g class="bs" stroke-width="${width}" style="animation-delay:${Math.round((start + (span * s) / steps) * 100) / 100}s${pass.width > 10 ? ';animation-duration:.6s' : ''}">` +
           list.slice(s * per, (s + 1) * per).map(([x, y, dx, dy, c]) => `<path d="M${x} ${y}l${dx} ${dy}" stroke="#${c}"/>`).join('') + '</g>';
       }
       if (pass.soft) paint += '</g>';
-      painted += span;
+      painted = Math.max(painted, start + span);
     });
     paint += '</g>';
   }
   const css = motion(
     '@keyframes dr{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}.dr{animation:dr 1.6s .5s ease-out both}' +
-    '@keyframes fm{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}.fm{animation:fm 3.4s .4s cubic-bezier(.4,.1,.2,1) both}' +
+    '@keyframes fm{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}.fm{animation:fm 5.2s .4s cubic-bezier(.4,.1,.2,1) both}' +
     ENTER + breath('dot', 0.4, 4.8) +
     // The photograph arrives the way it does on chimneys.ai: painted first, in short strokes that
     // take their colours from it, broad ones and then finer; then the painting gives way to the
     // photograph out of focus, and that to the photograph. An image can't run a script, so the
     // strokes were worked out beforehand (data/portrait-strokes.json) and are switched on in turn.
     // The finished painting is left a moment to be looked at before it goes.
-    `@keyframes on{from{opacity:0}to{opacity:1}}.bs{animation:on .3s ease-out both}.gd{animation:on 1s .25s ease-out both}.b1{animation:on .7s ${r1(painted + 0.45)}s ease-in-out both}.b2{animation:on 1.1s ${r1(painted + 0.9)}s ease-in-out both}`,
+    `@keyframes on{from{opacity:0}to{opacity:1}}.bs{animation:on .3s ease-out both}.gd{animation:on 1s .25s ease-out both}.b1{animation:on .8s ${r1(painted + 0.5)}s ease-in-out both}.b2{animation:on 1.2s ${r1(painted + 1)}s ease-in-out both}`,
     '.dr,.fm,.in,.dot,.bs,.gd,.b1,.b2');
   const body = [
     `<style>${css}</style>`,
