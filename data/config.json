@@ -12,6 +12,12 @@
     "url": "https://chimneys.ai",
     "label": "chimneys.ai"
   },
+  "portrait": {
+    "file": "portrait.jpg",
+    "w": 1600,
+    "h": 681,
+    "alt": "Chimney on the tidal flats at dusk"
+  },
   "now": {
     "zh": "",
     "en": "",
@@ -122,28 +128,71 @@
   ],
   "photos": {
     "url": "https://chimneys.ai/#photos",
-    "caption": "山、海，和天黑前的那一会儿。",
+    "caption": "雾里的松，冬天的海，银河，和城市的夜晚。",
     "more": "more on chimneys.ai",
+    "rows": {
+      "wide": [
+        [
+          0,
+          1,
+          2
+        ],
+        [
+          3,
+          4,
+          5
+        ]
+      ],
+      "narrow": [
+        [
+          0,
+          1
+        ],
+        [
+          3,
+          5
+        ],
+        [
+          2,
+          4
+        ]
+      ]
+    },
     "items": [
       {
-        "file": "dusk.jpg",
-        "w": 840,
-        "h": 420,
-        "fx": 0.5,
-        "alt": "A figure on the tidal flats at dusk"
+        "file": "pine.jpg",
+        "w": 240,
+        "h": 427,
+        "alt": "A pine in the mist"
       },
       {
-        "file": "lake.jpg",
-        "w": 630,
-        "h": 420,
-        "fx": 0.5,
-        "alt": "A crater lake among mountains at sunset"
+        "file": "beach.jpg",
+        "w": 866,
+        "h": 400,
+        "alt": "A winter shore with drift ice"
+      },
+      {
+        "file": "city.jpg",
+        "w": 711,
+        "h": 400,
+        "alt": "A teal skyline doubled in the water"
+      },
+      {
+        "file": "stars.jpg",
+        "w": 600,
+        "h": 400,
+        "alt": "The Milky Way over a rock spire"
+      },
+      {
+        "file": "sunset.jpg",
+        "w": 703,
+        "h": 400,
+        "alt": "Afterglow over a city, seen from the mountain"
       },
       {
         "file": "boat.jpg",
-        "w": 630,
-        "h": 420,
-        "fx": 0.72,
+        "w": 600,
+        "h": 400,
         "alt": "A small boat on green water"
       }
     ]

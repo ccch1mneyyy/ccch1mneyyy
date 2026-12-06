@@ -217,6 +217,14 @@ function hero(t, mode) {
         stars: [[604, 36, 2], [628, 112, 2], [672, 70, 3], [706, 28, 2], [588, 150, 2], [650, 148, 2], [352, 22, 2]], clouds: [[404, 78, 4], [606, 36, 3]], shoot: [560, 10, -120, 48],
         cetus: [398, 20, 134, 100], boat: 352, drift: 44, birds: [[500, 118, 1], [518, 128, 0.75]],
         sky: { x0: 310, x1: 900, y0: 0, count: 13 }, girlRipples: [150, 104, 62, 28], whaleRipples: [84, 56, 34, 16], sunRipples: [44, 24], moonRipples: [34, 18] };
+  // With a photograph above it (see `portrait`), the name and taglines move onto the photograph
+  // and this piece is only the strip of sea: the same scene under a lower sky.
+  const P = Boolean(portraitData);
+  if (P) Object.assign(g, narrow
+    ? { horizon: 146, moon: [84, 48, 15], stars: [[16, 30, 2], [30, 108, 2], [176, 120, 2], [132, 102, 2]], clouds: [[146, 18, 3], [22, 78, 2.5]], shoot: [250, 10, -90, 36],
+        cetus: [138, 8, 112, 76], birds: [[226, 42, 0.8], [240, 50, 0.6]], sky: { x0: 0, x1: 420, y0: 0, count: 9 } }
+    : { horizon: 184, girl: 164, moon: [548, 62, 18], stars: [[604, 20, 2], [628, 88, 2], [672, 50, 3], [706, 14, 2], [588, 118, 2], [650, 116, 2], [436, 30, 2]], clouds: [[404, 56, 4], [606, 22, 3]],
+        shoot: [560, 8, -120, 48], cetus: [398, 12, 120, 90], birds: [[500, 88, 1], [518, 98, 0.75]], sky: { x0: 340, x1: 900, y0: 0, count: 13 } });
   const { w: W, pad, horizon } = g;
   const site = cfg.site?.label;
 
@@ -285,10 +293,20 @@ function hero(t, mode) {
 
   // Below the horizon.
   const mottoSize = narrow ? 23 : 27;
-  const mottoY = horizon + (narrow ? 48 : 50);
+  // Under a photograph, a wide strip keeps its words in the empty sky on the left instead.
+  const aloft = P && !narrow;
+  const mottoY = aloft ? 62 : horizon + (narrow ? 48 : 50);
   const mottoW = typeWidth(cfg.motto.text, { size: mottoSize, font: 'italic' });
   const starCount = thousands(stats.ownStars);
-  const below = narrow
+  const below = aloft
+    ? [
+      lately.zh ? sys(1, mottoY + 31, esc(lately.zh), { size: 14.5, fill: t.muted, family: KAI }) : '',
+      lately.en ? sys(1, mottoY + 51, esc(lately.en), { size: 12.5, fill: t.muted, italic: true }) : '',
+      starIcon(t, 0, mottoY + 73, 17, 'class="tw"'),
+      set(24, mottoY + 88, starCount, { size: 24, fill: t.text }),
+      sys(32 + typeWidth(starCount, { size: 24 }), mottoY + 88, esc(cfg.stars.caption), { size: 12.5, fill: t.muted, italic: true }),
+    ]
+    : narrow
     ? [
       starIcon(t, pad, mottoY + 22, 17, 'class="tw"'),
       set(pad + 24, mottoY + 37, starCount, { size: 24, fill: t.text }),
@@ -310,6 +328,7 @@ function hero(t, mode) {
     `<defs><linearGradient id="glint">${accentStop(t, 0, 0)}${accentStop(t, 0.5, 0.95)}${accentStop(t, 1, 0)}</linearGradient></defs>`,
     // The page assembles itself in a quiet order: name, taglines, the scene, then what lies below.
     enter(0.9, dayNight(mode, day, night)),
+    ...(P ? [] : [
     enter(0, portrait +
       set(nameX, nameY, cfg.name, { size: nameSize, font: 'italic', fill: t.text }) +
       `<g class="dot">${set(nameX + nameW + 1, nameY, '.', { size: nameSize, fill: t.accent })}</g>`),
@@ -320,6 +339,7 @@ function hero(t, mode) {
     // Where the rest lives. The README makes the whole picture a link to it.
     site ? enter(0.65, set(pad + 1, g.site[0], site, { size: g.site[1], font: 'italic', fill: t.accent }) +
       `<path transform="translate(${r1(pad + 1 + typeWidth(site, { size: g.site[1], font: 'italic' }) + 6)} ${g.site[0] - 2})" d="M0 0L6 -6M1.6 -6H6V-1.6" fill="none" stroke="${t.accent}" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>`) : '',
+    ]),
     enter(0.7, girl.svg + whale.svg),
     `<g clip-path="url(#above)">${dayNight(mode, weather(t, false, sky), weather(t, true, sky))}</g>`,
     `<g class="hz">${hairline(t, pad, horizon, W - pad * 2)}</g>`,
@@ -372,40 +392,94 @@ function label(t, mode, zh, en, deco) {
 }
 
 // ---------- photographs ----------
-// Three of them, embedded (an SVG shown as an image can't load anything from outside itself):
-// one row when wide, the first across the top when narrow. Each is fitted to its frame like
-// `object-fit: cover`, around the point the config gives as fx, fy.
-const photoData = await Promise.all((cfg.photos?.items ?? []).slice(0, 3).map(async (p) =>
-  ({ ...p, uri: `data:image/jpeg;base64,${(await readFile(new URL(`data/photos/${p.file}`, root))).toString('base64')}` })));
+// Embedded (an SVG shown as an image can't load anything from outside itself), and never cropped:
+// the rows the config names are justified like a contact sheet. Every photograph keeps its own
+// proportions, the ones in a row share a height, and each row runs the full width.
+const embed = async (file) => `data:image/jpeg;base64,${(await readFile(new URL(`data/photos/${file}`, root))).toString('base64')}`;
+const photoData = await Promise.all((cfg.photos?.items ?? []).map(async (p) => ({ ...p, uri: await embed(p.file) })));
+const portraitData = cfg.portrait ? { ...cfg.portrait, uri: await embed(cfg.portrait.file) } : null;
+// The first picture, when the config names one: a photograph of me, whole, with the name and
+// taglines set on its darker corner (wide) or under it (narrow, where the picture is too small
+// to carry words). The strip of sea from `hero` follows it.
+function portrait(t, mode) {
+  const narrow = mode === 'narrow';
+  const W = narrow ? 420 : 900, pad = narrow ? 10 : 0, inner = W - pad * 2;
+  const p = portraitData, H = Math.round((inner * p.h) / p.w);
+  const frame = `x="${pad}" y="0" width="${inner}" height="${H}"`;
+  const site = cfg.site?.label;
+  const arrow = (x, y, color) => `<path transform="translate(${r1(x)} ${y - 2})" d="M0 0L6 -6M1.6 -6H6V-1.6" fill="none" stroke="${color}" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const stroke = (x, y, w, color, opacity) =>
+    `<path class="dr" pathLength="1" d="M${x} ${y}c${r1(w * 0.19)} -7 ${r1(w * 0.38)} 5 ${r1(w * 0.58)} -2s${r1(w * 0.28)} -5 ${r1(w * 0.44)} 1" fill="none" stroke="${color}" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="1 1.2" opacity="${opacity}"/>`;
+  const picture =
+    `<clipPath id="pc"><rect ${frame} rx="8"/></clipPath>` +
+    `<image href="${p.uri}" ${frame} preserveAspectRatio="none" clip-path="url(#pc)"/>`;
+  const edge = `<rect ${frame} rx="8" fill="none" stroke="${t.line}" opacity="0.7"/>`;
+  const css = `<style>${motion('@keyframes dr{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}.dr{animation:dr 1.6s .7s ease-out both}' + ENTER + breath('dot', 0.4, 4.8), '.dr,.in,.dot')}</style>`;
+  const title = `${cfg.name} — ${cfg.taglineZh} ${cfg.taglineEn}${site ? ` ${site}` : ''}`;
+  if (narrow) {
+    const nameSize = 54, nameY = H + 60, nameW = typeWidth(cfg.name, { size: nameSize, font: 'italic' });
+    const body = [
+      css,
+      enter(0, picture + edge),
+      enter(0.2, set(pad, nameY, cfg.name, { size: nameSize, font: 'italic', fill: t.text }) +
+        `<g class="dot">${set(pad + nameW + 1, nameY, '.', { size: nameSize, fill: t.accent })}</g>`),
+      stroke(pad, nameY + 13, nameW, t.accent, 0.7),
+      enter(0.4, set(pad + 1, nameY + 38, cfg.taglineZh, { size: 18.5, font: 'kai', fill: t.text, spacing: 1 })),
+      enter(0.55, set(pad + 1, nameY + 61, cfg.taglineEn, { size: 14.5, font: 'italic', fill: t.muted })),
+      site ? enter(0.7, set(pad + 1, nameY + 84, site, { size: 14.5, font: 'italic', fill: t.accent }) + arrow(pad + 1 + typeWidth(site, { size: 14.5, font: 'italic' }) + 6, nameY + 84, t.accent)) : '',
+    ];
+    return svg(t, W, nameY + 98, title, body.join(''));
+  }
+  // Wide: the words sit low on the left, over the wet sand, behind a veil that darkens only that corner.
+  const ink = '#ffffff', x = 40, nameSize = 76, nameY = H - 128, nameW = typeWidth(cfg.name, { size: nameSize, font: 'italic' });
+  const body = [
+    css,
+    `<defs><linearGradient id="vl" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#140e18" stop-opacity="0.62"/><stop offset="0.36" stop-color="#140e18" stop-opacity="0.3"/><stop offset="0.6" stop-color="#140e18" stop-opacity="0"/></linearGradient>` +
+      `<linearGradient id="vb" x1="0" y1="0" x2="0" y2="1"><stop offset="0.45" stop-color="#140e18" stop-opacity="0"/><stop offset="1" stop-color="#140e18" stop-opacity="0.45"/></linearGradient></defs>`,
+    enter(0, picture + `<g clip-path="url(#pc)"><rect ${frame} fill="url(#vl)"/><rect ${frame} fill="url(#vb)"/></g>` + edge),
+    enter(0.25, set(x, nameY, cfg.name, { size: nameSize, font: 'italic', fill: ink }) +
+      `<g class="dot">${set(x + nameW + 1, nameY, '.', { size: nameSize, fill: '#aebcff' })}</g>`),
+    stroke(x, nameY + 17, nameW, ink, 0.55),
+    enter(0.45, set(x + 1, nameY + 54, cfg.taglineZh, { size: 22, font: 'kai', fill: ink, spacing: 2, opacity: 0.96 })),
+    enter(0.6, set(x + 1, nameY + 80, cfg.taglineEn, { size: 16.5, font: 'italic', fill: ink, opacity: 0.8 })),
+    site ? enter(0.75, set(x + 1, nameY + 106, site, { size: 16.5, font: 'italic', fill: ink, opacity: 0.92 }) + arrow(x + 1 + typeWidth(site, { size: 16.5, font: 'italic' }) + 6, nameY + 106, ink)) : '',
+  ];
+  return svg(t, W, H, title, body.join(''));
+}
+
 function photos(t, mode) {
   const narrow = mode === 'narrow';
   const W = narrow ? 420 : 900, pad = narrow ? 10 : 0, gap = narrow ? 8 : 10, inner = W - pad * 2;
-  const half = (inner - gap) / 2;
-  const slots = narrow
-    ? [[pad, 0, inner, 188], [pad, 188 + gap, half, 126], [pad + half + gap, 188 + gap, half, 126]]
-    : [[0, 0, 420, 210], [430, 0, 250, 210], [690, 0, 210, 210]];
-  const bottom = Math.max(...slots.map(([, y, , h]) => y + h));
-  const frames = photoData.map((p, i) => {
-    const [x, y, w, h] = slots[i];
-    const k = Math.max(w / p.w, h / p.h), iw = p.w * k, ih = p.h * k;
-    const ix = x - Math.min(Math.max(iw * (p.fx ?? 0.5) - w / 2, 0), iw - w);
-    const iy = y - Math.min(Math.max(ih * (p.fy ?? 0.5) - h / 2, 0), ih - h);
-    const frame = `x="${r1(x)}" y="${r1(y)}" width="${r1(w)}" height="${r1(h)}" rx="5"`;
-    return enter(0.18 * i, `<clipPath id="ph${i}"><rect ${frame}/></clipPath>` +
-      `<image href="${p.uri}" x="${r1(ix)}" y="${r1(iy)}" width="${r1(iw)}" height="${r1(ih)}" preserveAspectRatio="none" clip-path="url(#ph${i})"/>` +
-      `<rect ${frame} fill="none" stroke="${t.line}" opacity="0.7"/>`);
-  });
-  const capY = bottom + (narrow ? 25 : 28), moreSize = narrow ? 14 : 15.5;
+  const rows = cfg.photos.rows?.[narrow ? 'narrow' : 'wide'] ?? [photoData.map((_, i) => i)];
+  let top = 0, seen = 0;
+  const frames = [];
+  for (const row of rows) {
+    const h = (inner - gap * (row.length - 1)) / row.reduce((sum, i) => sum + photoData[i].w / photoData[i].h, 0);
+    let x = pad;
+    for (const i of row) {
+      const p = photoData[i], w = (h * p.w) / p.h;
+      const frame = `x="${r1(x)}" y="${r1(top)}" width="${r1(w)}" height="${r1(h)}"`;
+      frames.push(enter(0.12 * seen++, `<clipPath id="ph${i}"><rect ${frame} rx="5"/></clipPath>` +
+        `<image href="${p.uri}" ${frame} preserveAspectRatio="none" clip-path="url(#ph${i})"/>` +
+        `<rect ${frame} rx="5" fill="none" stroke="${t.line}" opacity="0.7"/>`));
+      x += w + gap;
+    }
+    top += h + gap;
+  }
+  const bottom = top - gap;
+  const capY = Math.round(bottom) + (narrow ? 25 : 28), moreSize = narrow ? 14 : 15.5;
+  const moreY = narrow && cfg.photos.more ? capY + 23 : capY;
   const body = [
     `<style>${motion(ENTER, '.in')}</style>`,
     ...frames,
+    // the way to the rest: at the end of the caption's line when wide, on a line of its own when narrow
     enter(0.6, set(pad, capY, cfg.photos.caption, { size: narrow ? 13.5 : 15, font: 'kai', fill: t.sub, spacing: 1 }) +
       (cfg.photos.more
-        ? set(W - pad - 12, capY, cfg.photos.more, { size: moreSize, font: 'italic', fill: t.accent, anchor: 'end' }) +
-          `<path transform="translate(${W - pad - 7} ${capY - 2})" d="M0 0L6 -6M1.6 -6H6V-1.6" fill="none" stroke="${t.accent}" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>`
+        ? set(W - pad - 12, moreY, cfg.photos.more, { size: moreSize, font: 'italic', fill: t.accent, anchor: 'end' }) +
+          `<path transform="translate(${W - pad - 7} ${moreY - 2})" d="M0 0L6 -6M1.6 -6H6V-1.6" fill="none" stroke="${t.accent}" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>`
         : '')),
   ];
-  return svg(t, W, capY + 14, photoData.map((p) => p.alt).filter(Boolean).join(' · ') || cfg.photos.caption, body.join(''));
+  return svg(t, W, moreY + 14,photoData.map((p) => p.alt).filter(Boolean).join(' · ') || cfg.photos.caption, body.join(''));
 }
 
 // ---------- one entry of the list of works ----------
@@ -679,6 +753,7 @@ async function emit(name, draw, which = ['light', 'dark', 'narrow']) {
     files++;
   }
 }
+if (portraitData) await emit('portrait', portrait);
 await emit('hero', hero);
 await emit('label-works', (t, mode) => label(t, mode, cfg.labels.works.zh, cfg.labels.works.en, 'lily'));
 for (const [i, item] of cfg.works.entries()) await emit(`work-${slug(item.repo)}`, (t, mode) => work(t, mode, item, i));
@@ -730,7 +805,7 @@ const readme = `<!-- Generated by scripts/render.mjs from data/config.json. Edit
 <!-- images: ${pinnedFor} -->
 
 <p>
-  ${home(pic('hero', `${cfg.name} — ${cfg.taglineZh} ${cfg.taglineEn} ${cfg.motto.text}${cfg.site ? ` ${cfg.site.label}` : ''}`))}
+  ${portraitData ? `${home(pic('portrait', `${cfg.name} — ${portraitData.alt || cfg.taglineEn}`))}\n  ` : ''}${home(pic('hero', `${cfg.name} — ${cfg.taglineZh} ${cfg.taglineEn} ${cfg.motto.text}${cfg.site ? ` ${cfg.site.label}` : ''}`))}
 </p>
 
 <p>
