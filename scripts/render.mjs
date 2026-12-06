@@ -355,7 +355,7 @@ function hero(t, mode) {
         : '')),
     enter(1.5, below.join('')),
   ];
-  return svg(t, W, horizon + (narrow ? 148 : 130), `${cfg.name} — ${cfg.taglineZh} ${cfg.motto.text} ${starCount} ${cfg.stars.caption}`, body.join(''));
+  return svg(t, W, horizon + (narrow ? 148 : aloft ? 46 : 130), `${cfg.name} — ${cfg.taglineZh} ${cfg.motto.text} ${starCount} ${cfg.stars.caption}`, body.join(''));
 }
 
 // ---------- section title ----------
