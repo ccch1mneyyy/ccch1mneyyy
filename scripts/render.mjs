@@ -398,6 +398,9 @@ function label(t, mode, zh, en, deco) {
 const embed = async (file) => `data:image/jpeg;base64,${(await readFile(new URL(`data/photos/${file}`, root))).toString('base64')}`;
 const photoData = await Promise.all((cfg.photos?.items ?? []).map(async (p) => ({ ...p, uri: await embed(p.file) })));
 const portraitData = cfg.portrait ? { ...cfg.portrait, uri: await embed(cfg.portrait.file) } : null;
+// Brush strokes for the portrait's arrival, made from the photograph by tools/portrait-strokes.mjs
+// in the chimneys-ai repository; without the file the photograph simply fades in.
+const strokes = portraitData ? await readJson('data/portrait-strokes.json').catch(() => null) : null;
 // The first picture, when the config names one: the name and taglines set as they always were,
 // and beside them (under them when narrow) a photograph of me, whole, mounted like a print:
 // a hairline frame a little way off the picture, drawn once, and a caption under its corner.
@@ -415,10 +418,33 @@ function portrait(t, mode) {
   const lines = narrow ? { zh: [38, 18.5, 1], en: [61, 14.5], site: [84, 14.5] } : { zh: [56, 23, 2], en: [83, 17], site: [110, 17] };
   const pic = `x="${r1(frameX + mat)}" y="${r1(frameY + mat)}" width="${r1(picW)}" height="${r1(picH)}"`;
   const capY = Math.round(frameY + frameH) + (narrow ? 19 : 21);
+  const midX = frameX + frameW / 2, midY = frameY + frameH / 2;
+  // the strokes, four at a time, unhurried: each pass is finer than the one before and is given longer
+  let paint = '', painted = 0.5;
+  if (strokes) {
+    const k = picW / strokes.w;
+    paint = `<g transform="translate(${r1(frameX + mat)} ${r1(frameY + mat)}) scale(${Math.round(k * 1e4) / 1e4})" fill="none" stroke-linecap="round">`;
+    strokes.passes.forEach((list, i) => {
+      const per = 4, steps = Math.ceil(list.length / per), span = [0.8, 1.1, 1.5, 1.9, 2.2][i] ?? 2.2;
+      for (let s = 0; s * per < list.length; s++) {
+        paint += `<g class="bs" style="animation-delay:${Math.round((painted + (span * s) / steps) * 100) / 100}s">` +
+          list.slice(s * per, (s + 1) * per).map(([x1, y1, x2, y2, w, c]) => `<path d="M${x1} ${y1}L${x2} ${y2}" stroke="#${c}" stroke-width="${w}"/>`).join('') + '</g>';
+      }
+      painted += span;
+    });
+    paint += '</g>';
+  }
   const css = motion(
     '@keyframes dr{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}.dr{animation:dr 1.6s .5s ease-out both}' +
-    '@keyframes fm{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}.fm{animation:fm 2.4s .9s cubic-bezier(.4,.1,.2,1) both}' +
-    ENTER + breath('dot', 0.4, 4.8), '.dr,.fm,.in,.dot');
+    '@keyframes fm{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}.fm{animation:fm 6s .6s cubic-bezier(.4,.1,.2,1) both}' +
+    ENTER + breath('dot', 0.4, 4.8) +
+    // The photograph arrives the way it does on chimneys.ai: painted first, in short strokes that
+    // take their colours from it, broad ones and then finer; then the painting gives way to the
+    // photograph out of focus, and that to the photograph. An image can't run a script, so the
+    // strokes were worked out beforehand (data/portrait-strokes.json) and are switched on in turn.
+    // The finished painting is left a moment to be looked at before it goes.
+    `@keyframes on{from{opacity:0}to{opacity:1}}.bs{animation:on .55s ease-out both}.b1{animation:on 1.1s ${r1(painted + 0.9)}s ease-in-out both}.b2{animation:on 1.8s ${r1(painted + 1.7)}s ease-in-out both}`,
+    '.dr,.fm,.in,.dot,.bs,.b1,.b2');
   const body = [
     `<style>${css}</style>`,
     enter(0, set(pad, nameY, cfg.name, { size: nameSize, font: 'italic', fill: t.text }) +
@@ -428,7 +454,10 @@ function portrait(t, mode) {
     enter(0.5, set(pad + 1, nameY + lines.en[0], cfg.taglineEn, { size: lines.en[1], font: 'italic', fill: t.muted })),
     site ? enter(0.65, set(pad + 1, nameY + lines.site[0], site, { size: lines.site[1], font: 'italic', fill: t.accent }) +
       `<path transform="translate(${r1(pad + 1 + typeWidth(site, { size: lines.site[1], font: 'italic' }) + 6)} ${nameY + lines.site[0] - 2})" d="M0 0L6 -6M1.6 -6H6V-1.6" fill="none" stroke="${t.accent}" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>`) : '',
-    enter(0.7, `<clipPath id="pc"><rect ${pic} rx="2"/></clipPath><image href="${p.uri}" ${pic} preserveAspectRatio="none" clip-path="url(#pc)"/>`),
+    `<clipPath id="pc"><rect ${pic} rx="2"/></clipPath>` +
+      `<defs><image id="ph" href="${p.uri}" ${pic} preserveAspectRatio="none"/><filter id="bl" filterUnits="userSpaceOnUse" x="${r1(frameX - 40)}" y="${r1(frameY - 40)}" width="${r1(frameW + 80)}" height="${r1(frameH + 80)}"><feGaussianBlur stdDeviation="${narrow ? 5 : 6}"/></filter></defs>` +
+      // the out-of-focus copy is drawn a little large, so the soft rim the blur leaves falls outside the frame
+      `<g clip-path="url(#pc)">${paint}<use href="#ph" class="b1" filter="url(#bl)" transform="translate(${r1(midX)} ${r1(midY)}) scale(1.22) translate(${r1(-midX)} ${r1(-midY)})"/><use href="#ph" class="b2"/></g>`,
     // the frame, starting from its top left corner and going round
     `<path class="fm" pathLength="1" d="M${r1(frameX + 0.5)} ${r1(frameY + 0.5)}h${r1(frameW - 1)}v${r1(frameH - 1)}h${r1(1 - frameW)}z" fill="none" stroke="${t.muted}" stroke-width="1" stroke-dasharray="1 1.2" opacity="0.6"/>`,
     p.caption ? enter(1.4, set(W - pad, capY, p.caption, { size: narrow ? 12 : 13, font: 'italic', fill: t.muted, anchor: 'end' })) : '',

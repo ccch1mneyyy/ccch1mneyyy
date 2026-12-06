@@ -30,8 +30,8 @@
   },
   "labels": {
     "works": {
-      "zh": "做过的东西",
-      "en": "things I've worked on"
+      "zh": "一些作品",
+      "en": "some of my work"
     },
     "year": {
       "zh": "这一年",
@@ -40,8 +40,8 @@
     "more": "还有",
     "merged": "all merged PRs",
     "photos": {
-      "zh": "也拍照",
-      "en": "and photographs"
+      "zh": "定格下的时间",
+      "en": "time, held still"
     }
   },
   "roles": {
