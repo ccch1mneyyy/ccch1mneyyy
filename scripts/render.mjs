@@ -12,6 +12,7 @@ import { createHash } from 'node:crypto';
 import { execSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { SERIF, KAI, THEMES, STAR, esc, r1, compact, thousands, measure, fit, wrap, trim, sprite, typePath, typeWidth } from './lib.mjs';
+import { LILY, lily, BLOSSOM, PETAL_FALL, blossom, RIDGE_CSS, ridge } from './flora.mjs';
 
 const root = new URL('..', import.meta.url);
 const readJson = async (p) => JSON.parse(await readFile(new URL(p, root), 'utf8'));
@@ -339,21 +340,72 @@ function hero(t, mode) {
 
 // ---------- section title ----------
 // In two voices; a waterline runs off to the right and ends in three sparkles, small, large, small.
-function label(t, mode, zh, en) {
+// The water line ends in three sparkles, or in a cut-paper flower from chimneys.ai: a water lily
+// afloat on the line, or a branch of cherry blossom reaching in over it (`deco`).
+function label(t, mode, zh, en, deco) {
   const narrow = mode === 'narrow';
   const W = narrow ? 420 : 900, pad = narrow ? 10 : 0;
   const zhSize = narrow ? 18.5 : 21, spacing = narrow ? 4 : 6;
   const enX = pad + typeWidth(zh, { size: zhSize, font: 'kai', spacing }) + 14;
   const lineX = enX + typeWidth(en, { size: narrow ? 14.5 : 16, font: 'italic' }) + 16;
   const y = narrow ? 42 : 52, big = narrow ? 6 : 7;
+  const flora = (draw) => dayNight(mode, draw(false), draw(true));
+  let lineEnd = W - pad - 40;
+  let tail = sparkle(t, W - pad - 30, y - 3, 2.6, 1.2) + sparkle(t, W - pad - 17, y - 7, big, 0) + sparkle(t, W - pad - 4, y - 2, 3.2, 2.4);
+  if (deco === 'lily') {
+    const k = narrow ? 0.29 : 0.37;
+    lineEnd = W - pad;
+    tail = `<g transform="translate(${r1(W - pad - LILY.width * k)} ${r1(y - 6 - LILY.water * k)}) scale(${k})">${flora(lily)}</g>`;
+  } else if (deco === 'blossom') {
+    const k = narrow ? 0.21 : 0.28;
+    lineEnd = W - pad;
+    tail = `<g transform="translate(${r1(W - pad - BLOSSOM.width * k)} 0) scale(${k})">${flora(blossom)}</g>`;
+  }
   const body = [
-    `<style>${motion(WATER + twinkle(0.2) + ENTER, '.wl,.tw,.in')}</style>`,
+    `<style>${motion(WATER + twinkle(0.2) + ENTER + (deco === 'blossom' ? PETAL_FALL : ''), '.wl,.tw,.in,.pf')}</style>`,
     enter(0, set(pad, y, zh, { size: zhSize, font: 'kai', fill: t.text, spacing })),
     enter(0.15, set(enX, y, en, { size: narrow ? 14.5 : 16, font: 'italic', fill: t.muted })),
-    enter(0.3, waterline(t, lineX, y - 6, W - pad - 40 - lineX) +
-      sparkle(t, W - pad - 30, y - 3, 2.6, 1.2) + sparkle(t, W - pad - 17, y - 7, big, 0) + sparkle(t, W - pad - 4, y - 2, 3.2, 2.4)),
+    enter(0.3, waterline(t, lineX, y - 6, lineEnd - lineX)),
+    enter(0.5, tail),
   ];
   return svg(t, W, narrow ? 60 : 74, `${zh} · ${en}`, body.join(''));
+}
+
+// ---------- photographs ----------
+// Three of them, embedded (an SVG shown as an image can't load anything from outside itself):
+// one row when wide, the first across the top when narrow. Each is fitted to its frame like
+// `object-fit: cover`, around the point the config gives as fx, fy.
+const photoData = await Promise.all((cfg.photos?.items ?? []).slice(0, 3).map(async (p) =>
+  ({ ...p, uri: `data:image/jpeg;base64,${(await readFile(new URL(`data/photos/${p.file}`, root))).toString('base64')}` })));
+function photos(t, mode) {
+  const narrow = mode === 'narrow';
+  const W = narrow ? 420 : 900, pad = narrow ? 10 : 0, gap = narrow ? 8 : 10, inner = W - pad * 2;
+  const half = (inner - gap) / 2;
+  const slots = narrow
+    ? [[pad, 0, inner, 188], [pad, 188 + gap, half, 126], [pad + half + gap, 188 + gap, half, 126]]
+    : [[0, 0, 420, 210], [430, 0, 250, 210], [690, 0, 210, 210]];
+  const bottom = Math.max(...slots.map(([, y, , h]) => y + h));
+  const frames = photoData.map((p, i) => {
+    const [x, y, w, h] = slots[i];
+    const k = Math.max(w / p.w, h / p.h), iw = p.w * k, ih = p.h * k;
+    const ix = x - Math.min(Math.max(iw * (p.fx ?? 0.5) - w / 2, 0), iw - w);
+    const iy = y - Math.min(Math.max(ih * (p.fy ?? 0.5) - h / 2, 0), ih - h);
+    const frame = `x="${r1(x)}" y="${r1(y)}" width="${r1(w)}" height="${r1(h)}" rx="5"`;
+    return enter(0.18 * i, `<clipPath id="ph${i}"><rect ${frame}/></clipPath>` +
+      `<image href="${p.uri}" x="${r1(ix)}" y="${r1(iy)}" width="${r1(iw)}" height="${r1(ih)}" preserveAspectRatio="none" clip-path="url(#ph${i})"/>` +
+      `<rect ${frame} fill="none" stroke="${t.line}" opacity="0.7"/>`);
+  });
+  const capY = bottom + (narrow ? 25 : 28), moreSize = narrow ? 14 : 15.5;
+  const body = [
+    `<style>${motion(ENTER, '.in')}</style>`,
+    ...frames,
+    enter(0.6, set(pad, capY, cfg.photos.caption, { size: narrow ? 13.5 : 15, font: 'kai', fill: t.sub, spacing: 1 }) +
+      (cfg.photos.more
+        ? set(W - pad - 12, capY, cfg.photos.more, { size: moreSize, font: 'italic', fill: t.accent, anchor: 'end' }) +
+          `<path transform="translate(${W - pad - 7} ${capY - 2})" d="M0 0L6 -6M1.6 -6H6V-1.6" fill="none" stroke="${t.accent}" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>`
+        : '')),
+  ];
+  return svg(t, W, capY + 14, photoData.map((p) => p.alt).filter(Boolean).join(' · ') || cfg.photos.caption, body.join(''));
 }
 
 // ---------- one entry of the list of works ----------
@@ -535,6 +587,9 @@ function footer(t, mode) {
   const quoteY = top + h + 58;
   const signW = narrow ? 190 : 220, k = signW / signature.width, signH = signature.height * k;
   const signX = (W - signW) / 2, signY = quoteY + 28;
+  // The hills under it all: the whole 1440 when wide, the stretch from the figure to the sun when narrow.
+  const bandY = Math.round(signY + signH + 6), bandH = narrow ? 104 : 128;
+  const viewW = narrow ? 900 : 1440, viewX = narrow ? 222 : 0, viewH = (viewW * bandH) / W;
   // The caption tucks under the left half of the signature, before its closing loop.
   const captionSize = narrow ? 8.5 : 9, captionSpacing = narrow ? 1.1 : 1.3;
   // The signature is written the way it was signed: one long stroke from the C through to the end
@@ -552,8 +607,9 @@ function footer(t, mode) {
     // the seal comes down once the signing is done
     `@keyframes sl{0%,${at(signature.end + 0.3)}{opacity:0;transform:scale(1.6)}${at(signature.end + 0.48)},93%{opacity:1;transform:scale(1)}98%,100%{opacity:0;transform:scale(1)}}` +
     `.sl{transform-box:fill-box;transform-origin:center;animation:sl ${cycle}s cubic-bezier(.2,.9,.3,1) infinite}` +
-    '@keyframes bl{0%,100%{transform:scale(1)}50%{transform:scale(1.16)}}.bl{transform-box:fill-box;transform-origin:center;animation:bl 5.6s ease-in-out infinite}',
-    '.rp,.fr,.fin,.fd,.sl,.bl');
+    '@keyframes bl{0%,100%{transform:scale(1)}50%{transform:scale(1.16)}}.bl{transform-box:fill-box;transform-origin:center;animation:bl 5.6s ease-in-out infinite}' +
+    RIDGE_CSS + twinkle(0.25) + ENTER,
+    '.rp,.fr,.fin,.fd,.sl,.bl,.sm,.sg,.tw,.in');
   // Moss flowers, small as grains of rice, either side of the line that names them.
   const quoteSize = narrow ? 16.5 : 18;
   const quoteW = typeWidth(cfg.footer.quote, { size: quoteSize, font: 'kai', spacing: 2 });
@@ -583,8 +639,14 @@ function footer(t, mode) {
       signature.frames.map((frame, i) => `<path class="fr" style="animation-name:f${i}" d="${frame.d}"/>`).join('') +
       `<path class="fin" d="${signature.d}"/></g>`,
     cfg.footer.caption ? set(signX + 2, signY + signH * 0.87, fill(cfg.footer.caption), { size: captionSize, fill: t.muted, spacing: captionSpacing }) : '',
+    // The page ends where chimneys.ai does: hills, a figure under a parasol, and a cabin whose
+    // chimney smokes. Sunrise on a light page; a moon and a lit window on a dark one. The band
+    // fades out at both ends rather than stopping at the edge.
+    `<defs><linearGradient id="fade"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="0.07" stop-color="#fff"/><stop offset="0.93" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>` +
+      `<mask id="edge" maskUnits="userSpaceOnUse" x="0" y="${bandY}" width="${W}" height="${bandH}"><rect x="0" y="${bandY}" width="${W}" height="${bandH}" fill="url(#fade)"/></mask></defs>`,
+    enter(0.4, `<g mask="url(#edge)"><svg x="0" y="${bandY}" width="${W}" height="${bandH}" viewBox="${viewX} ${r1(300 - viewH)} ${viewW} ${r1(viewH)}" preserveAspectRatio="none">${dayNight(mode, ridge(false), ridge(true))}</svg></g>`),
   ];
-  return svg(t, W, Math.round(signY + signH + 18), `${cfg.footer.quote} — ${cfg.name}`, body.join(''));
+  return svg(t, W, bandY + bandH, `${cfg.footer.quote} — ${cfg.name}`, body.join(''));
 }
 
 // ---------- the "also" line ----------
@@ -618,10 +680,14 @@ async function emit(name, draw, which = ['light', 'dark', 'narrow']) {
   }
 }
 await emit('hero', hero);
-await emit('label-works', (t, mode) => label(t, mode, cfg.labels.works.zh, cfg.labels.works.en));
+await emit('label-works', (t, mode) => label(t, mode, cfg.labels.works.zh, cfg.labels.works.en, 'lily'));
 for (const [i, item] of cfg.works.entries()) await emit(`work-${slug(item.repo)}`, (t, mode) => work(t, mode, item, i));
-await emit('label-year', (t, mode) => label(t, mode, cfg.labels.year.zh, cfg.labels.year.en));
+await emit('label-year', (t, mode) => label(t, mode, cfg.labels.year.zh, cfg.labels.year.en, 'blossom'));
 await emit('year', year);
+if (photoData.length) {
+  await emit('label-photos', (t, mode) => label(t, mode, cfg.labels.photos.zh, cfg.labels.photos.en));
+  await emit('photos', photos);
+}
 await emit('footer', footer);
 const themed = ['light', 'dark'];
 await emit('chip--more', (t) => chip(t, cfg.labels.more, { plain: true }), themed);
@@ -675,6 +741,9 @@ ${also ? `\n<p>\n  ${also}\n</p>\n` : ''}
 <p>
   ${pic('label-year', `${cfg.labels.year.zh} · ${cfg.labels.year.en}`)}
   ${pic('year', fill(cfg.year.en))}
+</p>
+${photoData.length ? `\n<p>\n  ${pic('label-photos', `${cfg.labels.photos.zh} · ${cfg.labels.photos.en}`)}\n  ${link(cfg.photos.url || cfg.site?.url, pic('photos', photoData.map((p) => p.alt).filter(Boolean).join(' · ') || cfg.photos.caption))}\n</p>\n` : ''}
+<p>
   ${home(pic('footer', `${cfg.footer.quote} — ${cfg.name}`))}
 </p>
 `;

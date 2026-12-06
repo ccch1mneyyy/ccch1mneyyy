@@ -31,7 +31,11 @@
       "en": "the past year"
     },
     "more": "还有",
-    "merged": "all merged PRs"
+    "merged": "all merged PRs",
+    "photos": {
+      "zh": "也拍照",
+      "en": "and photographs"
+    }
   },
   "roles": {
     "author": {
@@ -115,5 +119,33 @@
     "oh-my-dsh/dsh-plugin-upgrade-skill",
     "sixtysevenlf/dsh-blender-plugin",
     "T-Auto/dsh-std"
-  ]
+  ],
+  "photos": {
+    "url": "https://chimneys.ai/#photos",
+    "caption": "山、海，和天黑前的那一会儿。",
+    "more": "more on chimneys.ai",
+    "items": [
+      {
+        "file": "dusk.jpg",
+        "w": 840,
+        "h": 420,
+        "fx": 0.5,
+        "alt": "A figure on the tidal flats at dusk"
+      },
+      {
+        "file": "lake.jpg",
+        "w": 630,
+        "h": 420,
+        "fx": 0.5,
+        "alt": "A crater lake among mountains at sunset"
+      },
+      {
+        "file": "boat.jpg",
+        "w": 630,
+        "h": 420,
+        "fx": 0.72,
+        "alt": "A small boat on green water"
+      }
+    ]
+  }
 }
