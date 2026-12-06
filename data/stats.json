@@ -1,9 +1,9 @@
 {
-  "followers": 1900,
+  "followers": 1908,
   "publicRepos": 31,
   "joined": "2026-03-14T10:37:13Z",
-  "ownStars": 48446,
-  "ownForks": 2602,
+  "ownStars": 48521,
+  "ownForks": 2622,
   "mergedPRs": 113,
   "prs": {
     "voyager-crew/voyager": 21,
@@ -12,8 +12,8 @@
   },
   "repos": {
     "ccch1mneyyy/dsh-Go": {
-      "stars": 38814,
-      "forks": 1847,
+      "stars": 38889,
+      "forks": 1867,
       "language": "Dart",
       "created": "2026-10-25T08:09:52Z"
     },
@@ -24,35 +24,28 @@
       "created": "2026-08-13T12:49:31Z"
     },
     "voyager-crew/voyager": {
-      "stars": 20825,
+      "stars": 20833,
       "forks": 706,
       "language": "TypeScript",
       "created": "2025-10-04T23:42:35Z"
     },
     "Fei-Craft/DS-Bot": {
-      "stars": 9860,
+      "stars": 9862,
       "forks": 996,
       "language": "JavaScript",
       "created": "2026-10-07T15:37:36Z"
     },
     "T-Auto/dsh-ops": {
-      "stars": 6141,
+      "stars": 6144,
       "forks": 228,
       "language": "JavaScript",
       "created": "2026-10-08T07:09:25Z"
     }
   },
   "contributions": {
-    "start": "2025-11-30",
-    "total": 9701,
+    "start": "2025-12-07",
+    "total": 9729,
     "counts": [
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
       0,
       0,
       0,
@@ -416,12 +409,13 @@
       394,
       241,
       334,
-      104
+      108,
+      24
     ]
   },
-  "updated": "2026-12-05T17:57:10.227Z",
+  "updated": "2026-12-06T00:12:50.194Z",
   "latest": {
     "repo": "ccch1mneyyy/dsh-Go",
-    "pushed": "2026-12-05T17:49:43Z"
+    "pushed": "2026-12-06T00:11:07Z"
   }
 }
