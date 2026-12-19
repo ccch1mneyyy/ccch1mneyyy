@@ -1,9 +1,9 @@
 {
-  "followers": 3373,
+  "followers": 3410,
   "publicRepos": 32,
   "joined": "2026-03-14T10:37:13Z",
-  "ownStars": 74913,
-  "ownForks": 3279,
+  "ownStars": 75675,
+  "ownForks": 3308,
   "mergedPRs": 115,
   "prs": {
     "voyager-crew/voyager": 21,
@@ -12,31 +12,31 @@
   },
   "repos": {
     "ccch1mneyyy/dsh-Go": {
-      "stars": 64699,
-      "forks": 2477,
+      "stars": 65438,
+      "forks": 2503,
       "language": "Dart",
       "created": "2026-10-25T08:09:52Z"
     },
     "ccch1mneyyy/dsh-TUI": {
-      "stars": 9207,
+      "stars": 9226,
       "forks": 434,
       "language": "TypeScript",
       "created": "2026-08-13T12:49:31Z"
     },
     "voyager-crew/voyager": {
-      "stars": 20991,
+      "stars": 20995,
       "forks": 712,
       "language": "TypeScript",
       "created": "2025-10-04T23:42:35Z"
     },
     "Fei-Craft/DS-Bot": {
-      "stars": 10761,
-      "forks": 1110,
+      "stars": 10779,
+      "forks": 1111,
       "language": "JavaScript",
       "created": "2026-10-07T15:37:36Z"
     },
     "T-Auto/dsh-ops": {
-      "stars": 6453,
+      "stars": 6459,
       "forks": 259,
       "language": "JavaScript",
       "created": "2026-10-08T07:09:25Z"
@@ -419,9 +419,9 @@
       18
     ]
   },
-  "updated": "2026-12-19T12:27:25.297Z",
+  "updated": "2026-12-19T21:28:00.703Z",
   "latest": {
-    "repo": "ccch1mneyyy/dsh-go-market",
-    "pushed": "2026-12-19T12:26:04Z"
+    "repo": "ccch1mneyyy/dsh-TUI",
+    "pushed": "2026-12-19T21:24:48Z"
   }
 }
